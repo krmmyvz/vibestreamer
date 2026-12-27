@@ -1,19 +1,18 @@
 #pragma once
 #include "models.h"
 
-#include <QDialog>
-#include <QLineEdit>
 #include <QComboBox>
+#include <QDialog>
+#include <QLabel>
+#include <QLineEdit>
 #include <QRadioButton>
 #include <QStackedWidget>
 
 class SourceDialog : public QDialog {
     Q_OBJECT
 public:
-    // New source
-    explicit SourceDialog(const QString &language = QStringLiteral("en"), QWidget *parent = nullptr);
-    // Edit existing
-    explicit SourceDialog(const Source &source, const QString &language = QStringLiteral("en"), QWidget *parent = nullptr);
+    explicit SourceDialog(QWidget *parent = nullptr);
+    explicit SourceDialog(const Source &source, QWidget *parent = nullptr);
 
     Source source() const;
 
@@ -21,28 +20,33 @@ private slots:
     void onTypeToggled();
     void onTestConnection();
     void onBrowseFile();
+    void onAcceptClicked();
 
 private:
     void buildUi(const Source *existing);
     QString t(const QString &key) const;
 
-    QLineEdit     *m_nameEdit;
-    QRadioButton  *m_xtreamRadio;
-    QRadioButton  *m_m3uRadio;
-    QStackedWidget *m_stack;
+    QLineEdit      *m_nameEdit = nullptr;
+    QRadioButton   *m_xtreamRadio = nullptr;
+    QRadioButton   *m_m3uRadio = nullptr;
+    QStackedWidget *m_stack = nullptr;
 
     // Xtream fields
-    QLineEdit *m_serverEdit;
-    QLineEdit *m_userEdit;
-    QLineEdit *m_passEdit;
+    QLineEdit *m_serverEdit = nullptr;
+    QLineEdit *m_userEdit = nullptr;
+    QLineEdit *m_passEdit = nullptr;
 
     // M3U fields
-    QLineEdit *m_m3uEdit;
+    QLineEdit *m_m3uEdit = nullptr;
 
     // Common EPG & settings
-    QLineEdit *m_epgEdit;
-    QComboBox *m_autoUpdateCombo;
+    QLineEdit *m_epgEdit = nullptr;
+    QComboBox *m_autoUpdateCombo = nullptr;
+    QLabel    *m_lastUpdatedLabel = nullptr;
 
+    // Preserved fields when editing an existing source
     QString    m_sourceId;
-    QString    m_language;
+    qint64     m_lastUpdated = 0;
+    SortOrder  m_categorySortOrder = SortOrder::Provider;
+    SortOrder  m_channelSortOrder  = SortOrder::Provider;
 };

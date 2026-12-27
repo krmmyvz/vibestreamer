@@ -2,7 +2,6 @@
     "tab_live": "Canlı",
     "tab_movies": "Film",
     "tab_series": "Dizi",
-
     "add_source": "Kaynak ekle",
     "edit_source": "Kaynağı düzenle",
     "delete_source": "Kaynağı sil",
@@ -10,7 +9,6 @@
     "search_channel": "Kanal ara...",
     "list": "Liste",
     "view_mode": "Görünüm Modu",
-
     "prev_channel": "Önceki kanal (P)",
     "back_10s": "10 sn geri",
     "play_pause": "Oynat / Duraklat",
@@ -26,7 +24,6 @@
     "epg_toggle": "EPG panelini göster/gizle",
     "pip": "Resim içinde resim",
     "fullscreen": "Tam ekran (F11)",
-
     "recording_in_progress": "Kayıt devam ediyor",
     "start_recording": "Kaydı Başlat",
     "resume_recording": "Kaydı Devam Ettir",
@@ -36,14 +33,11 @@
     "recording_paused": "Kayıt duraklatıldı. Dosya: ",
     "recording_resumed": "Kayıt devam ediyor: ",
     "recording_saved": "Kayıt kaydedildi: ",
-
     "favorites": "★ Favoriler",
     "all": "Tümü",
-
     "show_hide_interface": "Arayüzü Göster/Gizle",
     "mute_unmute": "Sesi Kapat/Aç",
     "exit": "Çıkış",
-
     "menu_file": "Dosya",
     "menu_add_source": "Kaynak Ekle…",
     "menu_edit_source": "Kaynağı Düzenle…",
@@ -57,13 +51,10 @@
     "menu_help": "Yardım",
     "menu_shortcuts": "Klavye Kısayolları",
     "menu_about": "Hakkında",
-
-    "shortcuts_body": "Space        Oynat / Duraklat\nF11          Tam Ekran\nEscape       Tam Ekrandan Çık\nM            Sessiz Aç / Kapat\n←  →         10 Saniye Geri / İleri\n↑  ↓         Ses +5 / -5\nF            Favori Ekle / Çıkar\nN            Sonraki Kanal\nP            Önceki Kanal\nI            Medya Bilgisi\nA            Ses Parçası Seç\nS            Altyazı Seç",
-
+    "shortcuts_body": "Space        Oynat / Duraklat\nF11          Tam Ekran\nEscape       Tam Ekrandan Çık\nM            Sessiz Aç / Kapat\n←  →         10 Saniye Geri / İleri\n↑  ↓         Ses +5 / -5\nF            Favori Ekle / Çıkar\nN            Sonraki Kanal\nP            Önceki Kanal\nI            Medya Bilgisi\nA            Ses Parçası Seç\nS            Altyazı Seç\nF5           Playlist'i Yenile",
     "epg_load_error": "EPG yükleme hatası: ",
     "no_epg_data": "EPG verisi bulunamadı",
     "next_prefix": "Sonraki: ",
-
     "loading_categories": "Kategoriler yükleniyor…",
     "category_load_error": "Kategori yükleme hatası: ",
     "loading_m3u": "M3U yükleniyor… (Bu işlem birkaç dakika sürebilir)",
@@ -73,15 +64,12 @@
     "channel_load_error": "Kanal yükleme hatası: ",
     "loading_channels": "Kanallar yükleniyor…",
     "playback_error": "Oynatma hatası: ",
-
     "critical_error": "Kritik Hata",
     "player_init_error": "Video oynatıcı başlatılamadı:\n%1\n\nLütfen grafik sürücülerinizi kontrol edin.",
     "player_load_failed": "Oynatıcı Yüklenemedi\n(Grafik sürücü hatası)",
-
     "delete_title": "Sil",
     "delete_confirm": "Kaynağı silmek istiyor musunuz?",
     "language_updated": "Dil anında güncellendi.",
-
     "track_n": "Parça %1",
     "no_audio_tracks": "Ses parçası bulunamadı",
     "subtitle_off": "Kapalı",
@@ -90,14 +78,11 @@
     "channel_info": "Kanal: %1\n",
     "tracks_header": "── Parçalar ──\n",
     "media_info_title": "Medya Bilgisi",
-
     "send_to_multiview": "Çoklu Ekrana Gönder...",
     "screen_n": "Ekran %1",
     "back": "← Geri",
-
     "playlist_update": "Playlist Güncellemesi",
     "source_refreshing": " kaynak verileri yenileniyor...",
-
     "pref_title": "Tercihler",
     "pref_player": "Oynatıcı",
     "pref_language": "Dil:",
@@ -117,7 +102,6 @@
     "pref_general": "Genel",
     "pref_shortcuts": "Kısayollar",
     "pref_select_record_folder": "Kayıt Konumunu Seç",
-
     "sc_play_pause": "Oynat / Duraklat",
     "sc_fullscreen": "Tam Ekran",
     "sc_mute": "Sesi Kapat/Aç",
@@ -129,7 +113,6 @@
     "sc_audio": "Ses Parçası Seç",
     "sc_subs": "Altyazı Seç",
     "sc_favorite": "Favoriye Ekle/Çıkar",
-
     "src_edit_title": "Kaynağı Düzenle",
     "src_add_title": "Kaynak Ekle",
     "src_name": "İsim:",
@@ -156,6 +139,41 @@
     "src_connected": "Bağlantı başarılı!",
     "src_error": "Hata",
     "src_connection_error": "Bağlantı hatası: ",
-
-    "volume_status": "Ses: %1%"
+    "volume_status": "Ses: %1%",
+    "categories": "Kategoriler",
+    "grid": "Izgara",
+    "live_badge": "CANLI",
+    "buffering": "Yükleniyor…",
+    "ok": "Tamam",
+    "cancel": "İptal",
+    "refresh_playlist": "Playlist'i yenile",
+    "menu_refresh_playlist": "Playlist'i Yenile\tF5",
+    "sc_refresh_playlist": "Playlist'i Yenile",
+    "refreshing_playlist": "\"%1\" yenileniyor…",
+    "playlist_refreshed": "\"%1\" başarıyla yenilendi.",
+    "playlist_refresh_failed": "Yenileme hatası: ",
+    "last_updated_label": "Son güncelleme:",
+    "never_updated": "Hiç güncellenmedi",
+    "sort_provider": "Varsayılan",
+    "sort_categories_tooltip": "Kategorileri sırala (Sağlayıcı sırası → A–Z → Z–A)",
+    "sort_channels_tooltip": "Kanalları sırala (Sağlayıcı sırası → A–Z → Z–A)",
+    "src_update_168h": "7 günde bir (Haftalık)",
+    "src_update_hint": "Kapalı (Manuel) seçiliyken önbellekteki M3U listesi siz Playlist'i Yenile (F5) diyene kadar korunur. Zamanlı aralıklar açılışta ve her 10 dakikada bir kontrol edilir.",
+    "src_name_required": "Lütfen bir kaynak adı girin.",
+    "src_invalid_url": "Sunucu URL'si http:// veya https:// ile başlamalıdır.",
+    "src_m3u_required": "Lütfen bir M3U URL'si girin veya yerel bir dosya seçin.",
+    "src_invalid_m3u": "M3U geçerli bir http(s) URL'si veya mevcut bir yerel dosya olmalıdır.",
+    "src_invalid_epg_url": "EPG URL'si http:// veya https:// ile başlamalıdır.",
+    "pref_pick_color": "Vurgu rengi seç",
+    "empty_welcome_title": "Vibestreamer'a Hoş Geldiniz",
+    "empty_welcome_subtitle": "İzlemeye başlamak için bir Xtream Codes hesabı veya M3U listesi ekleyin.",
+    "empty_select_channel_title": "İzlemeye Hazır",
+    "empty_select_channel_subtitle": "Oynatmayı başlatmak için sol menüden bir kanal, film veya diziye çift tıklayın.",
+    "series_episodes_title": "Bölümler",
+    "series_season": "Sezon:",
+    "series_season_n": "Sezon %1",
+    "series_episode_n": "Bölüm %1",
+    "series_play_episode": "Bölümü Oynat",
+    "series_loading": "Bölümler yükleniyor…",
+    "series_no_episodes": "Bu dizi için bölüm bulunamadı."
 }

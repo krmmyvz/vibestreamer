@@ -1,16 +1,20 @@
 #include "mainwindow.h"
-#include "xtreamclient.h"
+#include "channellistmodel.h"
 #include "icons.h"
 #include "localization.h"
-#include "channeldelegate.h"
+#include "xtreamclient.h"
 
 #include <QDateTime>
-#include <QStandardItemModel>
 #include <QStatusBar>
 
 void MainWindow::updateInfoPanel(const Channel &ch)
 {
+    if (m_epgPanel && !isFullScreen() && !m_pipMode)
+        m_epgPanel->setVisible(m_config.showEpg);
     m_epgProgress->setVisible(false);
+    m_epgCurrentLabel->setStyleSheet(QStringLiteral(
+        "color: %1; font-weight: 600; font-size: 13px;").arg(m_theme.textPrimary));
+
     QString header = ch.name;
     if (!ch.year.isEmpty())
         header += QStringLiteral(" (") + ch.year + QStringLiteral(")");
@@ -24,7 +28,8 @@ void MainWindow::updateInfoPanel(const Channel &ch)
 
 void MainWindow::updateEpgPanel(const Channel &ch)
 {
-    m_epgProgress->setVisible(true);
+    if (m_epgPanel && !isFullScreen() && !m_pipMode)
+        m_epgPanel->setVisible(m_config.showEpg);
     const EpgProgram cur  = m_epg->currentProgram(ch.epgChannelId);
     const EpgProgram next = m_epg->nextProgram(ch.epgChannelId);
 
@@ -35,10 +40,10 @@ void MainWindow::updateEpgPanel(const Channel &ch)
         m_epgProgress->setValue(0);
         m_epgProgress->setVisible(false);
     } else {
-        const qint64 now  = QDateTime::currentSecsSinceEpoch();
-        const qint64 dur  = cur.stopTs - cur.startTs;
+        const qint64 now     = QDateTime::currentSecsSinceEpoch();
+        const qint64 dur     = cur.stopTs - cur.startTs;
         const qint64 elapsed = now - cur.startTs;
-        const int pct = dur > 0 ? static_cast<int>(elapsed * 100 / dur) : 0;
+        const int pct = dur > 0 ? qBound(0, static_cast<int>(elapsed * 100 / dur), 100) : 0;
         const QString endTime = QDateTime::fromSecsSinceEpoch(cur.stopTs)
                                     .toString(QStringLiteral("HH:mm"));
         m_epgCurrentLabel->setStyleSheet(QStringLiteral(
@@ -55,25 +60,28 @@ void MainWindow::updateEpgPanel(const Channel &ch)
 
 void MainWindow::refreshEpg()
 {
-    const int idx = m_sourceCombo->currentIndex();
-    if (idx < 0 || idx >= m_config.sources.size()) return;
-    const Source &src = m_config.sources[idx];
+    const Source *src = currentSource();
+    if (!src) return;
 
-    if (!src.epgUrl.isEmpty()) {
-        m_epg->load(src.epgUrl);
+    if (!src->epgUrl.isEmpty()) {
+        m_epg->load(src->epgUrl);
     } else if (m_client) {
         m_epg->load(m_client->epgUrl());
+    } else if (m_m3uEpgUrls.contains(src->id)) {
+        m_epg->load(m_m3uEpgUrls.value(src->id));
     }
 }
 
 void MainWindow::onToggleEpg()
 {
     m_config.showEpg = !m_config.showEpg;
+    m_config.save();
     m_epgPanel->setVisible(m_config.showEpg);
 }
 
 void MainWindow::updateFavoriteButton(const Channel &ch)
 {
+    if (!m_favoriteBtn) return;
     m_favoriteBtn->setIcon(ch.isFavorite
         ? Icons::starFilled(m_theme.iconFavActive)
         : Icons::starOutline(m_theme.iconDefault));
@@ -81,33 +89,12 @@ void MainWindow::updateFavoriteButton(const Channel &ch)
 
 void MainWindow::updateChannelListEpg()
 {
-    // Only meaningful for Live streams (EPG is not available for VOD/Series)
     if (m_streamType != StreamType::Live) return;
-    if (!m_chanModel || m_allChannels.isEmpty()) return;
+    if (!m_channelList || !m_chanModel || m_chanModel->rowCount() == 0) return;
 
-    const qint64 now = QDateTime::currentSecsSinceEpoch();
-    const int count = qMin(m_chanModel->rowCount(), m_allChannels.size());
-
-    for (int i = 0; i < count; ++i) {
-        auto *item = m_chanModel->item(i);
-        if (!item) continue;
-
-        const Channel &ch = m_allChannels[i];
-        if (ch.epgChannelId.isEmpty()) continue;
-
-        const EpgProgram cur = m_epg->currentProgram(ch.epgChannelId);
-        if (cur.title.isEmpty()) {
-            item->setData(QVariant(), ChannelEpgProgressRole);
-            item->setData(QVariant(), ChannelEpgTitleRole);
-        } else {
-            const qint64 dur = cur.stopTs - cur.startTs;
-            const int pct = dur > 0
-                ? static_cast<int>((now - cur.startTs) * 100 / dur)
-                : 0;
-            item->setData(qBound(0, pct, 100), ChannelEpgProgressRole);
-            item->setData(cur.title, ChannelEpgTitleRole);
-        }
-    }
+    // ChannelListModel resolves EPG on demand during paint — repainting only
+    // visible rows in the viewport is O(visible rows) instead of O(total channels).
+    m_channelList->viewport()->update();
 }
 
 void MainWindow::onToggleFavorite()
@@ -115,12 +102,16 @@ void MainWindow::onToggleFavorite()
     if (m_currentChannel.streamUrl.isEmpty()) return;
     const bool isFav = m_config.toggleFavorite(m_currentChannel.streamUrl);
     m_currentChannel.isFavorite = isFav;
-    for (int i = 0; i < m_chanModel->rowCount(); ++i) {
-        auto *item = m_chanModel->item(i);
-        if (item->data(Qt::UserRole).toString() == m_currentChannel.streamUrl) {
-            item->setText((isFav ? QStringLiteral("★ ") : QString{}) + m_currentChannel.name);
-            break;
-        }
+
+    // Keep raw channel list in sync for re-sorting
+    for (Channel &ch : m_rawChannels) {
+        if (ch.streamUrl == m_currentChannel.streamUrl)
+            ch.isFavorite = isFav;
     }
+
+    const bool viewingFavorites = m_categoryList->currentIndex().isValid()
+        && m_categoryList->currentIndex().data(Qt::UserRole).toString() == QLatin1String("__FAVORITES__");
+
+    m_chanModel->setFavoriteByStreamUrl(m_currentChannel.streamUrl, isFav, viewingFavorites);
     updateFavoriteButton(m_currentChannel);
 }

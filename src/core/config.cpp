@@ -1,35 +1,67 @@
 #include "config.h"
 
+#include <QColor>
+#include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSaveFile>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QUuid>
 
-Config::Config()
+Config::Config(const QString &overridePath)
+    : m_overridePath(overridePath)
 {
-    shortcuts.insert(QStringLiteral("play_pause"), QStringLiteral("Space"));
-    shortcuts.insert(QStringLiteral("fullscreen"), QStringLiteral("F11"));
-    shortcuts.insert(QStringLiteral("mute"),       QStringLiteral("M"));
-    shortcuts.insert(QStringLiteral("vol_up"),     QStringLiteral("Up"));
-    shortcuts.insert(QStringLiteral("vol_down"),   QStringLiteral("Down"));
-    shortcuts.insert(QStringLiteral("ch_next"),    QStringLiteral("N"));
-    shortcuts.insert(QStringLiteral("ch_prev"),    QStringLiteral("P"));
-    shortcuts.insert(QStringLiteral("info"),       QStringLiteral("I"));
-    shortcuts.insert(QStringLiteral("audio"),      QStringLiteral("A"));
-    shortcuts.insert(QStringLiteral("subs"),       QStringLiteral("S"));
-    shortcuts.insert(QStringLiteral("favorite"),   QStringLiteral("F"));
+    shortcuts.insert(QStringLiteral("play_pause"),       QStringLiteral("Space"));
+    shortcuts.insert(QStringLiteral("fullscreen"),       QStringLiteral("F11"));
+    shortcuts.insert(QStringLiteral("mute"),             QStringLiteral("M"));
+    shortcuts.insert(QStringLiteral("vol_up"),           QStringLiteral("Up"));
+    shortcuts.insert(QStringLiteral("vol_down"),         QStringLiteral("Down"));
+    shortcuts.insert(QStringLiteral("ch_next"),          QStringLiteral("N"));
+    shortcuts.insert(QStringLiteral("ch_prev"),          QStringLiteral("P"));
+    shortcuts.insert(QStringLiteral("info"),             QStringLiteral("I"));
+    shortcuts.insert(QStringLiteral("audio"),            QStringLiteral("A"));
+    shortcuts.insert(QStringLiteral("subs"),             QStringLiteral("S"));
+    shortcuts.insert(QStringLiteral("favorite"),         QStringLiteral("F"));
+    shortcuts.insert(QStringLiteral("refresh_playlist"), QStringLiteral("F5"));
 
     load();
 }
 
+Config::~Config()
+{
+    if (m_saveTimer)
+        m_saveTimer->stop();
+    if (m_dirty)
+        doSave();
+}
+
 QString Config::configFilePath() const
 {
+    if (!m_overridePath.isEmpty()) {
+        QFileInfo fi(m_overridePath);
+        QDir().mkpath(fi.absolutePath());
+        return m_overridePath;
+    }
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
     QDir().mkpath(dir);
     return dir + QStringLiteral("/config.json");
+}
+
+QString Config::favoriteKey(const QString &streamUrl)
+{
+    if (streamUrl.isEmpty())
+        return {};
+    if (streamUrl.startsWith(QStringLiteral("sha256:")))
+        return streamUrl;
+    const QByteArray digest = QCryptographicHash::hash(
+        streamUrl.toUtf8(), QCryptographicHash::Sha256).toHex();
+    return QStringLiteral("sha256:") + QString::fromLatin1(digest);
 }
 
 void Config::load()
@@ -59,13 +91,26 @@ void Config::load()
         src.epgUrl     = s[u"epg_url"].toString();
         src.autoUpdateIntervalHours = qBound(0, s[u"auto_update_interval_hours"].toInt(0), 168);
         src.lastUpdated = s[u"last_updated"].toInteger(0);
+        src.categorySortOrder = static_cast<SortOrder>(
+            qBound(0, s[u"category_sort_order"].toInt(0), 2));
+        src.channelSortOrder = static_cast<SortOrder>(
+            qBound(0, s[u"channel_sort_order"].toInt(0), 2));
         sources.append(src);
     }
 
-    for (const QJsonValue &v : root[u"favorites"].toArray())
-        favorites.append(v.toString());
-
-    m_favoriteSet = QSet<QString>(favorites.begin(), favorites.end());
+    // Migrate legacy plaintext stream URLs in favorites to credential-free SHA-256 hashes
+    bool migratedFavorites = false;
+    for (const QJsonValue &v : root[u"favorites"].toArray()) {
+        const QString raw = v.toString();
+        if (raw.isEmpty()) continue;
+        const QString key = favoriteKey(raw);
+        if (key != raw)
+            migratedFavorites = true;
+        if (!m_favoriteSet.contains(key)) {
+            m_favoriteSet.insert(key);
+            favorites.append(key);
+        }
+    }
 
     for (const QJsonValue &v : root[u"search_history"].toArray())
         searchHistory.append(v.toString());
@@ -80,10 +125,10 @@ void Config::load()
     lastSourceId          = root[u"last_source_id"].toString();
     lastChannelId         = root[u"last_channel_id"].toString();
     lastChannelSourceId   = root[u"last_channel_source_id"].toString();
-    // Legacy fallback: if new fields absent, keep URL for one-time migration
     lastChannelUrl        = root[u"last_channel_url"].toString();
     lastCategoryId        = root[u"last_category_id"].toString();
     lastStreamType  = qBound(0, root[u"last_stream_type"].toInt(0), 2);
+    viewMode        = qBound(0, root[u"view_mode"].toInt(0), 1);
     volume          = qBound(0, root[u"volume"].toInt(100), 200);
     statePersistence= root[u"state_persistence"].toBool(true);
     windowWidth     = qBound(320,  root[u"window_width"].toInt(1280),  7680);
@@ -94,26 +139,44 @@ void Config::load()
     recordPath      = root[u"record_path"].toString();
     themeMode       = qBound(0, root[u"theme_mode"].toInt(0), 1);
     accentColor     = root[u"accent_color"].toString(QStringLiteral("#BB86FC"));
+    if (!QColor(accentColor).isValid())
+        accentColor = QStringLiteral("#BB86FC");
     mpvHwDecode     = root[u"mpv_hw_decode"].toString(QStringLiteral("auto-safe"));
     mpvExtraArgs    = root[u"mpv_extra_args"].toString();
+
+    if (migratedFavorites)
+        doSave();
 }
 
 void Config::save()
 {
     m_dirty = true;
-    const auto now = std::chrono::steady_clock::now();
-    if (std::chrono::duration_cast<std::chrono::milliseconds>(now - m_lastSave).count() >= 300) {
+    if (!QCoreApplication::instance()) {
+        // Headless/unit-test context without event loop — write immediately
         doSave();
-        m_lastSave = now;
         m_dirty = false;
+        return;
     }
+    if (!m_saveTimer) {
+        m_saveTimer = std::make_unique<QTimer>();
+        m_saveTimer->setSingleShot(true);
+        m_saveTimer->setInterval(300);
+        QObject::connect(m_saveTimer.get(), &QTimer::timeout, m_saveTimer.get(), [this]() {
+            if (m_dirty) {
+                doSave();
+                m_dirty = false;
+            }
+        });
+    }
+    m_saveTimer->start();
 }
 
 void Config::flushSave()
 {
+    if (m_saveTimer)
+        m_saveTimer->stop();
     doSave();
     m_dirty = false;
-    m_lastSave = std::chrono::steady_clock::now();
 }
 
 void Config::doSave()
@@ -132,7 +195,9 @@ void Config::doSave()
         o[u"m3u_url"]     = s.m3uUrl;
         o[u"epg_url"]     = s.epgUrl;
         o[u"auto_update_interval_hours"] = s.autoUpdateIntervalHours;
-        o[u"last_updated"] = s.lastUpdated;
+        o[u"last_updated"]        = s.lastUpdated;
+        o[u"category_sort_order"] = static_cast<int>(s.categorySortOrder);
+        o[u"channel_sort_order"]  = static_cast<int>(s.channelSortOrder);
         srcArr.append(o);
     }
 
@@ -160,6 +225,7 @@ void Config::doSave()
     // Note: last_channel_url intentionally NOT saved — credentials must not persist
     root[u"last_category_id"]        = lastCategoryId;
     root[u"last_stream_type"] = lastStreamType;
+    root[u"view_mode"]        = viewMode;
     root[u"volume"]           = volume;
     root[u"state_persistence"] = statePersistence;
     root[u"window_width"]     = windowWidth;
@@ -173,17 +239,15 @@ void Config::doSave()
     root[u"mpv_hw_decode"]    = mpvHwDecode;
     root[u"mpv_extra_args"]   = mpvExtraArgs;
 
-    const QString path    = configFilePath();
-    const QString tmpPath = path + QStringLiteral(".tmp");
-    {
-        QFile f(tmpPath);
-        if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
-            return;
-        f.write(QJsonDocument(root).toJson());
-        f.flush();
+    const QString path = configFilePath();
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return;
+    f.write(QJsonDocument(root).toJson());
+    if (f.commit()) {
+        // Restrict permissions to owner read/write since sources may contain credentials
+        QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     }
-    QFile::remove(path);
-    QFile::rename(tmpPath, path);
 }
 
 void Config::addSource(Source source)
@@ -217,19 +281,24 @@ Source *Config::getSource(const QString &sourceId)
 
 bool Config::toggleFavorite(const QString &streamUrl)
 {
-    if (m_favoriteSet.contains(streamUrl)) {
-        m_favoriteSet.remove(streamUrl);
-        favorites.removeAll(streamUrl);
+    const QString key = favoriteKey(streamUrl);
+    if (key.isEmpty())
+        return false;
+
+    if (m_favoriteSet.contains(key)) {
+        m_favoriteSet.remove(key);
+        favorites.removeAll(key);
         save();
         return false;
     }
-    m_favoriteSet.insert(streamUrl);
-    favorites.append(streamUrl);
+    m_favoriteSet.insert(key);
+    favorites.append(key);
     save();
     return true;
 }
 
 bool Config::isFavorite(const QString &streamUrl) const
 {
-    return m_favoriteSet.contains(streamUrl);
+    const QString key = favoriteKey(streamUrl);
+    return !key.isEmpty() && m_favoriteSet.contains(key);
 }

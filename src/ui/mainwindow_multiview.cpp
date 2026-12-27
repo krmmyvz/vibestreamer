@@ -1,8 +1,10 @@
 #include "mainwindow.h"
+#include "icons.h"
+#include "localization.h"
 #include "mpvwidget.h"
 #include "multiviewwidget.h"
-#include "localization.h"
 
+#include <QDebug>
 #include <QMenuBar>
 #include <QStackedWidget>
 #include <QStatusBar>
@@ -14,53 +16,46 @@ void MainWindow::onOpenMultiView()
 
     if (!m_multiViewMode) {
         // ── Enter MultiView ──
+        if (m_isRecording)
+            onRecordStop();
+
         m_multiViewMode = true;
 
         if (!m_multiViewWidget) {
             m_multiViewWidget = new MultiViewWidget(this);
-            m_playerStack->addWidget(m_multiViewWidget); // index 1
+            m_multiViewWidget->setThemeColors(m_theme.accent, m_theme.border);
+            m_playerStack->addWidget(m_multiViewWidget);
 
-            // Apply config settings to all 4 players
             for (int i = 0; i < 4; ++i) {
                 MpvWidget *p = m_multiViewWidget->player(i);
-                if (!m_config.mpvHwDecode.isEmpty())
-                    p->setMpvProperty(QStringLiteral("hwdec"), m_config.mpvHwDecode);
-                if (!m_config.mpvExtraArgs.isEmpty()) {
-                    const QStringList parts = m_config.mpvExtraArgs.split(
-                        QLatin1Char(' '), Qt::SkipEmptyParts);
-                    for (const QString &part : parts) {
-                        const int eq = part.indexOf(QLatin1Char('='));
-                        if (eq > 0) p->setMpvProperty(part.left(eq), part.mid(eq + 1));
-                    }
-                }
-                // Reduce per-player buffer for multiview: 4 streams × 30s cache
-                // overwhelms RAM and network. 5s is enough for live IPTV.
-                p->setMpvProperty(QStringLiteral("cache-secs"),       QStringLiteral("5"));
+                // Uses whitelisted Security::isSafeMpvProperty()
+                applyMpvConfigTo(p);
+
+                // Keep per-player cache compact for 4 concurrent streams
+                p->setMpvProperty(QStringLiteral("cache-secs"),        QStringLiteral("5"));
                 p->setMpvProperty(QStringLiteral("demuxer-max-bytes"), QStringLiteral("10MiB"));
 
-                // Auto-retry with exponential backoff when a stream fails to load.
-                // IPTV servers often reject concurrent connections — retry gives
-                // the server time to accept after an initial refusal.
+                // Auto-retry with exponential backoff (preserved across active cell switches
+                // because disconnectActiveMpvSignals only removes tracked UI connections!)
                 connect(p, &MpvWidget::errorOccurred, this, [this, i](const QString &err) {
                     if (!m_multiViewMode || !m_multiViewWidget) return;
-                    const QString url = m_multiViewChannels[i].streamUrl;
-                    if (url.isEmpty()) return;
+                    const Channel ch = m_multiViewChannels[i];
+                    if (ch.streamUrl.isEmpty()) return;
 
                     const int delay = m_multiViewRetryDelay[i];
                     qWarning() << "[MultiView] player" << i << "error:" << err
                                << "— retrying in" << delay << "s";
-                    // Double the delay for next failure, cap at 30s
                     m_multiViewRetryDelay[i] = qMin(delay * 2, 30);
 
-                    QTimer::singleShot(delay * 1000, this, [this, i, url]() {
+                    QTimer::singleShot(delay * 1000, this, [this, i, ch]() {
                         if (m_multiViewMode && m_multiViewWidget
-                                && m_multiViewChannels[i].streamUrl == url) {
-                            m_multiViewWidget->player(i)->play(url);
+                                && m_multiViewChannels[i].streamUrl == ch.streamUrl) {
+                            m_multiViewWidget->player(i)->play(
+                                ch.streamUrl, ch.httpUserAgent, ch.httpReferrer);
                         }
                     });
                 });
 
-                // Reset retry delay on successful playback start
                 connect(p, &MpvWidget::playbackStarted, this, [this, i]() {
                     m_multiViewRetryDelay[i] = 2;
                 });
@@ -68,78 +63,131 @@ void MainWindow::onOpenMultiView()
 
             connect(m_multiViewWidget, &MultiViewWidget::activeChanged,
                     this, &MainWindow::onMultiViewActiveChanged);
+            connect(m_multiViewWidget, &MultiViewWidget::cellCloseRequested,
+                    this, [this](int idx) {
+                if (idx < 0 || idx > 3 || !m_multiViewWidget) return;
+                m_multiViewWidget->player(idx)->stop();
+                m_multiViewChannels[idx] = Channel{};
+                m_multiViewWidget->setCellTitle(idx, QString());
+            });
+            connect(m_multiViewWidget, &MultiViewWidget::cellDoubleClicked,
+                    this, [this](int /*idx*/) {
+                toggleFullScreen();
+            });
         }
 
-        // Disconnect m_mpv UI signals
-        disconnectMpvSignals(m_mpv);
+        // Disconnect single-player UI signals AND stop m_mpv so it does NOT play
+        // hidden duplicate audio or burn a second provider connection!
+        disconnectActiveMpvSignals();
+        m_mpv->stop();
+        onBufferingChanged(false);
 
-        // Switch to multiview stack page
         m_playerStack->setCurrentWidget(m_multiViewWidget);
 
         // Transfer current channel to cell 0
         if (!m_currentChannel.streamUrl.isEmpty()) {
             m_multiViewRetryDelay[0] = 2;
-            m_multiViewWidget->player(0)->play(m_currentChannel.streamUrl);
+            m_multiViewWidget->player(0)->play(
+                m_currentChannel.streamUrl,
+                m_currentChannel.httpUserAgent,
+                m_currentChannel.httpReferrer);
             m_multiViewChannels[0] = m_currentChannel;
+            m_multiViewWidget->setCellTitle(0, m_currentChannel.name);
         }
 
-        // Connect signals from active multiview player
         connectActiveMpvSignals();
         m_multiViewWidget->activePlayer()->setVolume(m_volumeSlider->value());
-
         m_multiViewBtn->setChecked(true);
 
     } else {
         // ── Exit MultiView ──
+        if (m_isRecording)
+            onRecordStop();
+
         const int activeIdx = m_multiViewWidget->activeIndex();
         const Channel activeChannel = m_multiViewChannels[activeIdx];
 
-        // Disconnect active multiview player signals
-        disconnectMpvSignals(m_multiViewWidget->activePlayer());
+        disconnectActiveMpvSignals();
 
-        // Stop all multiview players
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 4; ++i) {
             m_multiViewWidget->player(i)->stop();
-
-        // Switch back to single player
-        m_playerStack->setCurrentWidget(m_mpv);
-        m_multiViewMode = false;
-
-        // Play active cell's channel in m_mpv
-        if (!activeChannel.streamUrl.isEmpty()) {
-            m_currentChannel = activeChannel;
-            m_mpv->play(activeChannel.streamUrl);
-            setWindowTitle(activeChannel.name + QStringLiteral(" — Vibestreamer"));
-            statusBar()->showMessage(activeChannel.name);
+            m_multiViewChannels[i] = Channel{};
+            m_multiViewWidget->setCellTitle(i, QString());
         }
 
-        // Reconnect m_mpv signals
+        m_multiViewMode = false;
+
+        if (!activeChannel.streamUrl.isEmpty()) {
+            m_playerStack->setCurrentWidget(m_mpv);
+            m_currentChannel = activeChannel;
+            m_mpv->play(activeChannel.streamUrl, activeChannel.httpUserAgent, activeChannel.httpReferrer);
+            setWindowTitle(activeChannel.name + QStringLiteral(" — Vibestreamer"));
+            statusBar()->showMessage(activeChannel.name);
+            updateFavoriteButton(activeChannel);
+            if (activeChannel.streamType == StreamType::Live)
+                updateEpgPanel(activeChannel);
+            else
+                updateInfoPanel(activeChannel);
+        } else if (m_emptyStatePage) {
+            m_playerStack->setCurrentWidget(m_emptyStatePage);
+        } else {
+            m_playerStack->setCurrentWidget(m_mpv);
+        }
+
         connectActiveMpvSignals();
         m_mpv->setVolume(m_volumeSlider->value());
-
         m_multiViewBtn->setChecked(false);
     }
 }
 
 void MainWindow::onMultiViewActiveChanged(int newIndex, int oldIndex)
 {
-    disconnectMpvSignals(m_multiViewWidget->player(oldIndex));
+    if (!m_multiViewWidget) return;
+    disconnectActiveMpvSignals();
     m_multiViewWidget->player(oldIndex)->setVolume(0);
 
     connectActiveMpvSignals();
     m_multiViewWidget->activePlayer()->setVolume(m_volumeSlider->value());
 
-    // Update play/pause button state
     onPauseChanged(m_multiViewWidget->activePlayer()->isPaused());
+
+    // Sync active cell metadata to title bar, EPG panel, and favorite button
+    const Channel &ch = m_multiViewChannels[newIndex];
+    if (!ch.streamUrl.isEmpty()) {
+        m_currentChannel = ch;
+        setWindowTitle(ch.name + QStringLiteral(" — Vibestreamer"));
+        updateFavoriteButton(ch);
+        if (ch.streamType == StreamType::Live)
+            updateEpgPanel(ch);
+        else
+            updateInfoPanel(ch);
+    }
+}
+
+void MainWindow::setFullscreenControlsVisible(bool visible)
+{
+    if (m_controlBar)
+        m_controlBar->setVisible(visible);
+    if (m_epgPanel)
+        m_epgPanel->setVisible(visible && m_config.showEpg);
+    if (m_mpv)
+        m_mpv->setCursor(visible ? Qt::ArrowCursor : Qt::BlankCursor);
 }
 
 void MainWindow::toggleFullScreen()
 {
+    if (m_pipMode)
+        onTogglePip();
+
     if (isFullScreen()) {
+        if (m_fsHideTimer) m_fsHideTimer->stop();
         showNormal();
         m_sidebar->setVisible(true);
         menuBar()->setVisible(true);
         statusBar()->setVisible(true);
+        setFullscreenControlsVisible(true);
+        if (m_fullscreenBtn)
+            m_fullscreenBtn->setIcon(Icons::fullscreen(m_theme.iconDefault));
         if (!m_savedSplitterSizes.isEmpty())
             m_mainSplitter->setSizes(m_savedSplitterSizes);
     } else {
@@ -148,5 +196,9 @@ void MainWindow::toggleFullScreen()
         menuBar()->setVisible(false);
         statusBar()->setVisible(false);
         showFullScreen();
+        if (m_fullscreenBtn)
+            m_fullscreenBtn->setIcon(Icons::fullscreenExit(m_theme.iconDefault));
+        setFullscreenControlsVisible(true);
+        if (m_fsHideTimer) m_fsHideTimer->start();
     }
 }

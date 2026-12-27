@@ -2,7 +2,6 @@
     "tab_live": "Live",
     "tab_movies": "Movies",
     "tab_series": "Series",
-
     "add_source": "Add source",
     "edit_source": "Edit source",
     "delete_source": "Delete source",
@@ -10,7 +9,6 @@
     "search_channel": "Search channel...",
     "list": "List",
     "view_mode": "View Mode",
-
     "prev_channel": "Previous channel (P)",
     "back_10s": "Back 10s",
     "play_pause": "Play / Pause",
@@ -26,7 +24,6 @@
     "epg_toggle": "Show/hide EPG panel",
     "pip": "Picture in picture",
     "fullscreen": "Fullscreen (F11)",
-
     "recording_in_progress": "Recording in progress",
     "start_recording": "Start recording",
     "resume_recording": "Resume recording",
@@ -36,14 +33,11 @@
     "recording_paused": "Recording paused. File: ",
     "recording_resumed": "Recording resumed: ",
     "recording_saved": "Recording saved: ",
-
     "favorites": "★ Favorites",
     "all": "All",
-
     "show_hide_interface": "Show/Hide Interface",
     "mute_unmute": "Mute/Unmute",
     "exit": "Exit",
-
     "menu_file": "File",
     "menu_add_source": "Add Source…",
     "menu_edit_source": "Edit Source…",
@@ -57,13 +51,10 @@
     "menu_help": "Help",
     "menu_shortcuts": "Keyboard Shortcuts",
     "menu_about": "About",
-
-    "shortcuts_body": "Space        Play / Pause\nF11          Fullscreen\nEscape       Exit Fullscreen\nM            Mute / Unmute\n←  →         Seek -10s / +10s\n↑  ↓         Volume +5 / -5\nF            Toggle Favorite\nN            Next Channel\nP            Previous Channel\nI            Media Info\nA            Select Audio Track\nS            Select Subtitle",
-
+    "shortcuts_body": "Space        Play / Pause\nF11          Fullscreen\nEscape       Exit Fullscreen\nM            Mute / Unmute\n←  →         Seek -10s / +10s\n↑  ↓         Volume +5 / -5\nF            Toggle Favorite\nN            Next Channel\nP            Previous Channel\nI            Media Info\nA            Select Audio Track\nS            Select Subtitle\nF5           Refresh Playlist",
     "epg_load_error": "EPG load error: ",
     "no_epg_data": "No EPG data",
     "next_prefix": "Next: ",
-
     "loading_categories": "Loading categories…",
     "category_load_error": "Category load error: ",
     "loading_m3u": "Loading M3U… (This may take a few minutes)",
@@ -73,15 +64,12 @@
     "channel_load_error": "Channel load error: ",
     "loading_channels": "Loading channels…",
     "playback_error": "Playback error: ",
-
     "critical_error": "Critical Error",
     "player_init_error": "Video player could not be initialized:\n%1\n\nPlease check your graphics drivers.",
     "player_load_failed": "Player Failed to Load\n(Graphics driver error)",
-
     "delete_title": "Delete",
     "delete_confirm": "Do you want to delete this source?",
     "language_updated": "Language updated instantly.",
-
     "track_n": "Track %1",
     "no_audio_tracks": "No audio tracks found",
     "subtitle_off": "Off",
@@ -90,14 +78,11 @@
     "channel_info": "Channel: %1\n",
     "tracks_header": "── Tracks ──\n",
     "media_info_title": "Media Info",
-
     "send_to_multiview": "Send to Multi View...",
     "screen_n": "Screen %1",
     "back": "← Back",
-
     "playlist_update": "Playlist Update",
     "source_refreshing": " source data is being refreshed...",
-
     "pref_title": "Preferences",
     "pref_player": "Player",
     "pref_language": "Language:",
@@ -117,7 +102,6 @@
     "pref_general": "General",
     "pref_shortcuts": "Shortcuts",
     "pref_select_record_folder": "Select Recording Folder",
-
     "sc_play_pause": "Play / Pause",
     "sc_fullscreen": "Fullscreen",
     "sc_mute": "Mute / Unmute",
@@ -129,7 +113,6 @@
     "sc_audio": "Select Audio Track",
     "sc_subs": "Select Subtitle",
     "sc_favorite": "Toggle Favorite",
-
     "src_edit_title": "Edit Source",
     "src_add_title": "Add Source",
     "src_name": "Name:",
@@ -156,6 +139,41 @@
     "src_connected": "Connection successful!",
     "src_error": "Error",
     "src_connection_error": "Connection error: ",
-
-    "volume_status": "Volume: %1%"
+    "volume_status": "Volume: %1%",
+    "categories": "Categories",
+    "grid": "Grid",
+    "live_badge": "LIVE",
+    "buffering": "Buffering…",
+    "ok": "OK",
+    "cancel": "Cancel",
+    "refresh_playlist": "Refresh playlist",
+    "menu_refresh_playlist": "Refresh Playlist\tF5",
+    "sc_refresh_playlist": "Refresh Playlist",
+    "refreshing_playlist": "Refreshing \"%1\"…",
+    "playlist_refreshed": "\"%1\" refreshed successfully.",
+    "playlist_refresh_failed": "Refresh failed: ",
+    "last_updated_label": "Last updated:",
+    "never_updated": "Never",
+    "sort_provider": "Default",
+    "sort_categories_tooltip": "Sort channel groups (Provider order → A–Z → Z–A)",
+    "sort_channels_tooltip": "Sort channels (Provider order → A–Z → Z–A)",
+    "src_update_168h": "Every 7 days (Weekly)",
+    "src_update_hint": "When set to Manual, cached M3U playlists are kept until you click Refresh Playlist (F5). Timed intervals check automatically on startup and every 10 minutes.",
+    "src_name_required": "Please enter a source name.",
+    "src_invalid_url": "Server URL must start with http:// or https://.",
+    "src_m3u_required": "Please enter an M3U URL or choose a local playlist file.",
+    "src_invalid_m3u": "M3U must be a valid http(s) URL or an existing local file.",
+    "src_invalid_epg_url": "EPG URL must start with http:// or https://.",
+    "pref_pick_color": "Choose accent color",
+    "empty_welcome_title": "Welcome to Vibestreamer",
+    "empty_welcome_subtitle": "Add an Xtream Codes account or an M3U playlist to start watching.",
+    "empty_select_channel_title": "Ready to Watch",
+    "empty_select_channel_subtitle": "Double-click any channel, movie, or series from the sidebar to begin playback.",
+    "series_episodes_title": "Episodes",
+    "series_season": "Season:",
+    "series_season_n": "Season %1",
+    "series_episode_n": "Episode %1",
+    "series_play_episode": "Play Episode",
+    "series_loading": "Loading episodes…",
+    "series_no_episodes": "No episodes found for this series."
 }

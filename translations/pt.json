@@ -2,7 +2,6 @@
     "tab_live": "Ao Vivo",
     "tab_movies": "Filmes",
     "tab_series": "Séries",
-
     "add_source": "Adicionar fonte",
     "edit_source": "Editar fonte",
     "delete_source": "Excluir fonte",
@@ -10,7 +9,6 @@
     "search_channel": "Buscar canal...",
     "list": "Lista",
     "view_mode": "Modo de exibição",
-
     "prev_channel": "Canal anterior (P)",
     "back_10s": "Voltar 10s",
     "play_pause": "Reproduzir / Pausar",
@@ -26,7 +24,6 @@
     "epg_toggle": "Mostrar/ocultar painel EPG",
     "pip": "Picture in picture",
     "fullscreen": "Tela cheia (F11)",
-
     "recording_in_progress": "Gravação em andamento",
     "start_recording": "Iniciar gravação",
     "resume_recording": "Retomar gravação",
@@ -36,14 +33,11 @@
     "recording_paused": "Gravação pausada. Arquivo: ",
     "recording_resumed": "Gravação retomada: ",
     "recording_saved": "Gravação salva: ",
-
     "favorites": "★ Favoritos",
     "all": "Todos",
-
     "show_hide_interface": "Mostrar/Ocultar interface",
     "mute_unmute": "Mudo/Som",
     "exit": "Sair",
-
     "menu_file": "Arquivo",
     "menu_add_source": "Adicionar fonte…",
     "menu_edit_source": "Editar fonte…",
@@ -57,13 +51,10 @@
     "menu_help": "Ajuda",
     "menu_shortcuts": "Atalhos do teclado",
     "menu_about": "Sobre",
-
-    "shortcuts_body": "Space        Reproduzir / Pausar\nF11          Tela cheia\nEscape       Sair da tela cheia\nM            Mudo / Som\n←  →         Voltar / Avançar 10s\n↑  ↓         Volume +5 / -5\nF            Alternar favorito\nN            Próximo canal\nP            Canal anterior\nI            Info da mídia\nA            Selecionar faixa de áudio\nS            Selecionar legenda",
-
+    "shortcuts_body": "Space        Reproduzir / Pausar\nF11          Tela cheia\nEscape       Sair da tela cheia\nM            Mudo / Som\n←  →         Voltar / Avançar 10s\n↑  ↓         Volume +5 / -5\nF            Alternar favorito\nN            Próximo canal\nP            Canal anterior\nI            Info da mídia\nA            Selecionar faixa de áudio\nS            Selecionar legenda\nF5           Atualizar lista",
     "epg_load_error": "Erro ao carregar EPG: ",
     "no_epg_data": "Sem dados EPG",
     "next_prefix": "Próximo: ",
-
     "loading_categories": "Carregando categorias…",
     "category_load_error": "Erro ao carregar categoria: ",
     "loading_m3u": "Carregando M3U… (Isso pode levar alguns minutos)",
@@ -73,15 +64,12 @@
     "channel_load_error": "Erro ao carregar canal: ",
     "loading_channels": "Carregando canais…",
     "playback_error": "Erro de reprodução: ",
-
     "critical_error": "Erro crítico",
     "player_init_error": "Não foi possível inicializar o reprodutor de vídeo:\n%1\n\nVerifique seus drivers gráficos.",
     "player_load_failed": "Falha ao carregar o reprodutor\n(Erro de driver gráfico)",
-
     "delete_title": "Excluir",
     "delete_confirm": "Deseja excluir esta fonte?",
     "language_updated": "Idioma atualizado instantaneamente.",
-
     "track_n": "Faixa %1",
     "no_audio_tracks": "Nenhuma faixa de áudio encontrada",
     "subtitle_off": "Desligado",
@@ -90,14 +78,11 @@
     "channel_info": "Canal: %1\n",
     "tracks_header": "── Faixas ──\n",
     "media_info_title": "Info da mídia",
-
     "send_to_multiview": "Enviar para Multi-Tela...",
     "screen_n": "Tela %1",
     "back": "← Voltar",
-
     "playlist_update": "Atualização de playlist",
     "source_refreshing": " dados da fonte sendo atualizados...",
-
     "pref_title": "Preferências",
     "pref_player": "Reprodutor",
     "pref_language": "Idioma:",
@@ -117,7 +102,6 @@
     "pref_general": "Geral",
     "pref_shortcuts": "Atalhos",
     "pref_select_record_folder": "Selecionar pasta de gravação",
-
     "sc_play_pause": "Reproduzir / Pausar",
     "sc_fullscreen": "Tela cheia",
     "sc_mute": "Mudo / Som",
@@ -129,7 +113,6 @@
     "sc_audio": "Selecionar faixa de áudio",
     "sc_subs": "Selecionar legenda",
     "sc_favorite": "Alternar favorito",
-
     "src_edit_title": "Editar fonte",
     "src_add_title": "Adicionar fonte",
     "src_name": "Nome:",
@@ -156,6 +139,41 @@
     "src_connected": "Conexão bem-sucedida!",
     "src_error": "Erro",
     "src_connection_error": "Erro de conexão: ",
-
-    "volume_status": "Volume: %1%"
+    "volume_status": "Volume: %1%",
+    "categories": "Categorias",
+    "grid": "Grade",
+    "live_badge": "AO VIVO",
+    "buffering": "Carregando…",
+    "ok": "OK",
+    "cancel": "Cancelar",
+    "refresh_playlist": "Atualizar lista",
+    "menu_refresh_playlist": "Atualizar Lista\tF5",
+    "sc_refresh_playlist": "Atualizar Lista",
+    "refreshing_playlist": "Atualizando \"%1\"…",
+    "playlist_refreshed": "\"%1\" atualizada com sucesso.",
+    "playlist_refresh_failed": "Falha ao atualizar: ",
+    "last_updated_label": "Última atualização:",
+    "never_updated": "Nunca",
+    "sort_provider": "Padrão",
+    "sort_categories_tooltip": "Ordenar grupos (Ordem do provedor → A–Z → Z–A)",
+    "sort_channels_tooltip": "Ordenar canais (Ordem do provedor → A–Z → Z–A)",
+    "src_update_168h": "A cada 7 dias (Semanal)",
+    "src_update_hint": "No modo Manual, o cache M3U é mantido até você clicar em Atualizar Lista (F5). Intervalos automáticos verificam na inicialização e a cada 10 minutos.",
+    "src_name_required": "Informe um nome para a fonte.",
+    "src_invalid_url": "A URL do servidor deve começar com http:// ou https://.",
+    "src_m3u_required": "Informe uma URL M3U ou selecione um arquivo local.",
+    "src_invalid_m3u": "M3U deve ser uma URL http(s) válida ou um arquivo local existente.",
+    "src_invalid_epg_url": "A URL do EPG deve começar com http:// ou https://.",
+    "pref_pick_color": "Escolher cor de destaque",
+    "empty_welcome_title": "Bem-vindo ao Vibestreamer",
+    "empty_welcome_subtitle": "Adicione uma conta Xtream Codes ou uma lista M3U para começar a assistir.",
+    "empty_select_channel_title": "Pronto para assistir",
+    "empty_select_channel_subtitle": "Clique duas vezes em qualquer canal, filme ou série na barra lateral.",
+    "series_episodes_title": "Episódios",
+    "series_season": "Temporada:",
+    "series_season_n": "Temporada %1",
+    "series_episode_n": "Episódio %1",
+    "series_play_episode": "Reproduzir episódio",
+    "series_loading": "Carregando episódios…",
+    "series_no_episodes": "Nenhum episódio encontrado para esta série."
 }

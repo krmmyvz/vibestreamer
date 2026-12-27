@@ -21,9 +21,11 @@ public:
     explicit MpvWidget(QWidget *parent = nullptr);
     ~MpvWidget() override;
 
-    void play(const QString &url);
+    void play(const QString &url,
+              const QString &userAgent = QString(),
+              const QString &referrer  = QString());
     void stop();
-    void setVolume(int v);       // 0–100
+    void setVolume(int v);       // 0–200
     int  volume() const;
     void setPause(bool paused);
     bool isPaused() const;
@@ -31,7 +33,7 @@ public:
     double duration() const;
     double position() const;
 
-    void setSpeed(double speed);   // 0.5 – 2.0
+    void setSpeed(double speed); // 0.5 – 2.0
 
     // Track selection
     QList<TrackInfo> trackList() const;
@@ -54,10 +56,13 @@ signals:
     void durationChanged(double secs);
     void positionChanged(double secs);
     void pauseChanged(bool paused);
+    void volumeChanged(int vol);
+    void bufferingChanged(bool buffering);
     void playbackStarted();
     void playbackFinished();
     void errorOccurred(const QString &message);
     void trackListChanged();
+    void doubleClicked();
 
 protected:
     void initializeGL() override;
@@ -76,7 +81,7 @@ private:
 
     mpv_handle         *m_mpv   = nullptr;
     mpv_render_context *m_gl    = nullptr;
-    bool                m_glReady = false;
+    std::atomic_bool    m_glReady{false};
     std::atomic_bool    m_eventsQueued{false};
     std::atomic_bool    m_renderQueued{false};
 };

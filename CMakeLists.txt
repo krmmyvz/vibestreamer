@@ -21,9 +21,9 @@ set(MPV_DIR "" CACHE PATH "Manual path to libmpv (contains include/ and lib/). S
 if(NOT MPV_DIR STREQUAL "")
     # Manual override (Windows or custom installs)
     set(MPV_INCLUDE_DIRS "${MPV_DIR}/include")
-    find_library(MPV_LIB 
+    find_library(MPV_LIB
         NAMES mpv libmpv libmpv.dll.a
-        PATHS "${MPV_DIR}/lib" "${MPV_DIR}" 
+        PATHS "${MPV_DIR}/lib" "${MPV_DIR}"
         REQUIRED
     )
     set(MPV_LIBRARIES "${MPV_LIB}")
@@ -84,7 +84,9 @@ set(SOURCES
     # ui / dialogs
     src/ui/dialogs/sourcedialog.cpp
     src/ui/dialogs/settingsdialog.cpp
-    src/ui/dialogs/multiviewdialog.cpp
+    src/ui/dialogs/seriesdialog.cpp
+    # ui / models (header-only Q_OBJECT — listed explicitly for AUTOMOC)
+    src/ui/models/channellistmodel.h
     # ui / widgets
     src/ui/widgets/multiviewwidget.cpp
     # ui / mainwindow (split)
@@ -113,6 +115,7 @@ target_include_directories(Vibestreamer PRIVATE
     src/ui/styles
     src/ui/dialogs
     src/ui/widgets
+    src/ui/models
     ${MPV_INCLUDE_DIRS}
 )
 
@@ -156,3 +159,35 @@ if(WIN32)
 endif()
 
 install(TARGETS Vibestreamer DESTINATION bin)
+
+# ── Unit Tests (optional; enabled automatically when Qt6::Test is available) ──
+option(BUILD_TESTING "Build unit tests" ON)
+if(BUILD_TESTING)
+    find_package(Qt6 QUIET COMPONENTS Test)
+    if(Qt6Test_FOUND)
+        enable_testing()
+        qt_add_executable(vibestreamer_tests
+            tests/test_core.cpp
+            src/core/config.cpp
+            src/parser/m3uparser.cpp
+            src/parser/epgmanager.cpp
+        )
+        target_include_directories(vibestreamer_tests PRIVATE
+            src
+            src/core
+            src/parser
+            src/ui
+            src/ui/models
+        )
+        target_link_libraries(vibestreamer_tests PRIVATE
+            Qt6::Core
+            Qt6::Gui
+            Qt6::Network
+            Qt6::Xml
+            Qt6::Concurrent
+            Qt6::Test
+            ZLIB::ZLIB
+        )
+        add_test(NAME vibestreamer_core_tests COMMAND vibestreamer_tests)
+    endif()
+endif()

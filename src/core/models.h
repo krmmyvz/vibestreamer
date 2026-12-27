@@ -1,9 +1,11 @@
 #pragma once
-#include <QString>
 #include <QList>
+#include <QMap>
+#include <QString>
 
 enum class SourceType { Xtream, M3U };
 enum class StreamType { Live, VOD, Series };
+enum class SortOrder  { Provider = 0, NameAsc = 1, NameDesc = 2 };
 
 struct Source {
     QString id;
@@ -16,6 +18,8 @@ struct Source {
     QString epgUrl;
     int autoUpdateIntervalHours = 0;
     qint64 lastUpdated = 0; // Unix timestamp
+    SortOrder categorySortOrder = SortOrder::Provider;
+    SortOrder channelSortOrder  = SortOrder::Provider;
 };
 
 struct Category {
@@ -47,6 +51,32 @@ struct Channel {
     QString director;
     QString cast;
     QString backdropUrl;
+    // Optional per-channel HTTP headers (from #EXTVLCOPT in M3U)
+    QString httpUserAgent;
+    QString httpReferrer;
+};
+
+struct SeriesEpisode {
+    QString id;
+    int season = 1;
+    int episodeNum = 1;
+    QString title;
+    QString streamUrl;
+    QString containerExtension;
+    QString duration;
+    QString plot;
+    QString coverUrl;
+};
+
+struct SeriesInfo {
+    QString seriesId;
+    QString name;
+    QString plot;
+    QString genre;
+    QString rating;
+    QString year;
+    QString coverUrl;
+    QMap<int, QList<SeriesEpisode>> seasons;
 };
 
 struct EpgProgram {

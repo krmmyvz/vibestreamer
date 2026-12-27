@@ -1,6 +1,8 @@
 <RCC>
     <qresource prefix="/">
         <file>logo_concept1.svg</file>
+        <file>assets/chevron_down_dark.svg</file>
+        <file>assets/chevron_down_light.svg</file>
         <file>translations/en.json</file>
         <file>translations/tr.json</file>
         <file>translations/de.json</file>

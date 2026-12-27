@@ -1,33 +1,38 @@
 #pragma once
 #include "config.h"
 #include "epgmanager.h"
+#include "fuzzyproxymodel.h"
 #include "models.h"
 #include "theme.h"
 
+#include <QComboBox>
+#include <QCompleter>
 #include <QHash>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
-#include <QStandardItemModel>
-#include <QSortFilterProxyModel>
 #include <QMainWindow>
+#include <QMetaObject>
+#include <QPointer>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QShortcut>
 #include <QSlider>
 #include <QSplitter>
+#include <QStandardItemModel>
+#include <QStringListModel>
+#include <QSystemTrayIcon>
 #include <QTabWidget>
 #include <QToolButton>
-#include <QComboBox>
-#include <QProgressBar>
-#include <QSystemTrayIcon>
-#include <QCompleter>
-#include <QStringListModel>
-#include "fuzzyproxymodel.h"
 
+class ChannelItemDelegate;
+class ChannelListModel;
 class MpvWidget;
-class XtreamClient;
 class MultiViewWidget;
 class QNetworkAccessManager;
 class QStackedWidget;
 class SleepInhibitor;
+class XtreamClient;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -50,21 +55,26 @@ private slots:
     void onAddSource();
     void onEditSource();
     void onRemoveSource();
+    void onRefreshSource();
     void onOpenSettings();
 
-    // Navigation
+    // Navigation & Sorting
     void onStreamTypeChanged(int tab);
     void onCategorySelected(const QModelIndex &idx);
     void onChannelSelected(const QModelIndex &idx);
     void onChannelDoubleClicked(const QModelIndex &idx);
     void onSearchTextChanged(const QString &text);
+    void onCycleCategorySort();
+    void onCycleChannelSort();
 
     // Player controls
     void onPlayPause();
+    void onToggleMute();
     void onVolumeChanged(int value);
     void onPositionChanged(double secs);
     void onDurationChanged(double secs);
     void onPauseChanged(bool paused);
+    void onBufferingChanged(bool buffering);
     void onToggleFavorite();
     void onToggleEpg();
     void onSpeedChanged(int index);
@@ -73,7 +83,7 @@ private slots:
     void onRecordStop();
     void onViewModeChanged(int index);
 
-    // New player controls
+    // Additional player controls
     void onSkipBack();
     void onSkipForward();
     void onPrevChannel();
@@ -100,26 +110,39 @@ private:
     void setupControlBar();
     void applyTheme();
     void applyInlineStyles();
+    void applyLayoutDirection();
     void retranslateUi();
     void setupShortcuts();
 
     void loadSourceList();
     void loadCategories(const QString &sourceId, StreamType type);
     void loadChannels(const QString &categoryId);
-    void populateChannelList(const QList<Channel> &channels);
+    void populateCategoryModel(const QList<Category> &rawCats);
+    void populateChannelModel(QList<Channel> channels);
     void applySearchFilter();
     void playChannel(const Channel &ch);
+    void openSeriesPicker(const Channel &seriesCh);
     void updateEpgPanel(const Channel &ch);
     void updateInfoPanel(const Channel &ch);
     void updateFavoriteButton(const Channel &ch);
     void updateChannelListEpg();
+    void updateVolumeIcon(int vol);
+    void updateSortButtons();
+    void updateRefreshTooltip();
+    void updateEmptyState();
+    void setFullscreenControlsVisible(bool visible);
+    void repositionOverlays();
+    void applyMpvConfigTo(MpvWidget *mpv);
+    bool isTextInputFocused() const;
     QString formatTime(double secs) const;
     void updateStyle();
     QString t(const QString &key) const;
 
+    Source *currentSource();
+    const Source *currentSource() const;
     MpvWidget* activeMpv() const;
     void connectActiveMpvSignals();
-    void disconnectMpvSignals(MpvWidget *mpv);
+    void disconnectActiveMpvSignals();
 
     // Prevent system sleep / screen lock while a video is actively playing.
     void updateSleepInhibit();
@@ -138,108 +161,122 @@ private:
     }
 
     void invalidateCache();
+    void clearSourceCaches(const QString &sourceId, bool removeDiskCache);
+    void finishManualRefresh(bool ok, const QString &err = QString());
 
     // ── State ──────────────────────────────────────────────────────────
     Config          m_config;
     ThemeColors     m_theme;
-    EpgManager     *m_epg;
+    EpgManager     *m_epg = nullptr;
     XtreamClient   *m_client = nullptr;
 
-    QList<Category> m_categories;
-    QList<Channel>  m_allChannels;   // full list for current category
-        Channel         m_currentChannel;
+    QList<Category> m_rawCategories; // in provider order for instant re-sort
+    QList<Channel>  m_rawChannels;   // in provider order for instant re-sort
+    Channel         m_currentChannel;
     StreamType      m_streamType = StreamType::Live;
     bool            m_seeking    = false;
     bool            m_loadingChannels = false;
-    bool            m_resumePending   = true;   // try to resume lastChannelUrl on first load
-    bool            m_pipMode       = false;
-    bool            m_multiViewMode = false;
-    bool            m_isRecording = false;
-    bool            m_recordPaused = false;
-    bool            m_playbackActive = false;  // a file is loaded and not stopped/ended
-    QString         m_recordFilePath;    // current recording file path
-    int             m_recordSegment = 0; // segment counter for pause/resume
+    bool            m_resumePending   = true;
+    bool            m_pipMode         = false;
+    bool            m_multiViewMode   = false;
+    bool            m_isRecording     = false;
+    bool            m_recordPaused    = false;
+    bool            m_playbackActive  = false;
+    bool            m_forceQuit       = false;
+    bool            m_manualRefreshActive = false;
+    int             m_volumeBeforeMute    = 100;
+    QString         m_recordFilePath;
+    int             m_recordSegment = 0;
+    QPointer<MpvWidget> m_recordingMpv;
     QList<int>      m_savedSplitterSizes;
+    QList<QMetaObject::Connection> m_activeMpvConnections;
+    QList<QShortcut*> m_shortcuts;
 
     QProgressBar   *m_loadingProgress = nullptr;
     QHash<CacheKey, QList<Category>>  m_categoryCache;
-    // Cache: (sourceId, streamType, categoryId) → channels
     QHash<CacheKey, QList<Channel>>   m_channelCache;
-    // Cache: sourceId → parsed M3U channels (all types)
     QHash<QString, QList<Channel>>    m_m3uCache;
-    // In-flight M3U network request (aborted on source switch)
+    QHash<QString, QString>           m_m3uEpgUrls; // sourceId → embedded url-tvg
     QNetworkAccessManager            *m_m3uNam = nullptr;
-    // Logo URL → list widget row indices (for O(1) icon update)
-    QHash<QString, QList<int>>        m_logoUrlToRows;
 
     // ── Widgets ────────────────────────────────────────────────────────
-    QSplitter      *m_mainSplitter;
+    QSplitter      *m_mainSplitter = nullptr;
 
     // Sidebar
-    QWidget        *m_sidebar;
-    QComboBox      *m_sourceCombo;
-    QToolButton    *m_addSourceBtn = nullptr;
-    QToolButton    *m_editSourceBtn = nullptr;
-    QToolButton    *m_delSourceBtn = nullptr;
-    QTabWidget     *m_typeTab;
-    QListView *m_categoryList;
-    QStandardItemModel *m_catModel;
-    QLabel         *m_channelHeaderLabel = nullptr;
-    QLineEdit      *m_searchEdit;
-    QCompleter     *m_searchCompleter = nullptr;
-    QStringListModel *m_searchModel = nullptr;
-    QComboBox      *m_viewModeCombo;
-    QListView *m_channelList;
-    QStandardItemModel *m_chanModel;
-    FuzzyProxyModel       *m_proxyModel;
+    QWidget            *m_sidebar = nullptr;
+    QComboBox          *m_sourceCombo = nullptr;
+    QToolButton        *m_refreshSourceBtn = nullptr;
+    QToolButton        *m_addSourceBtn = nullptr;
+    QToolButton        *m_editSourceBtn = nullptr;
+    QToolButton        *m_delSourceBtn = nullptr;
+    QTabWidget         *m_typeTab = nullptr;
+    QLabel             *m_categoryHeaderLabel = nullptr;
+    QToolButton        *m_catSortBtn = nullptr;
+    QListView          *m_categoryList = nullptr;
+    QStandardItemModel *m_catModel = nullptr;
+    QLabel             *m_channelHeaderLabel = nullptr;
+    QToolButton        *m_chanSortBtn = nullptr;
+    QLineEdit          *m_searchEdit = nullptr;
+    QTimer             *m_searchDebounceTimer = nullptr;
+    QCompleter         *m_searchCompleter = nullptr;
+    QStringListModel   *m_searchModel = nullptr;
+    QComboBox          *m_viewModeCombo = nullptr;
+    QListView          *m_channelList = nullptr;
+    ChannelListModel   *m_chanModel = nullptr;
+    FuzzyProxyModel    *m_proxyModel = nullptr;
+    ChannelItemDelegate *m_channelDelegate = nullptr;
 
     // Player panel
-    QWidget         *m_playerPanel;
-    QStackedWidget  *m_playerStack  = nullptr;
-    MpvWidget       *m_mpv;
+    QWidget         *m_playerPanel = nullptr;
+    QStackedWidget  *m_playerStack = nullptr;
+    MpvWidget       *m_mpv = nullptr;
+    QWidget         *m_emptyStatePage = nullptr;
+    QLabel          *m_emptyStateTitle = nullptr;
+    QLabel          *m_emptyStateSub = nullptr;
+    QPushButton     *m_emptyAddBtn = nullptr;
+    QLabel          *m_bufferingOverlay = nullptr;
     MultiViewWidget *m_multiViewWidget = nullptr;
     Channel          m_multiViewChannels[4];
-    int              m_multiViewRetryDelay[4] = {2, 2, 2, 2}; // seconds, doubles on each failure
-    int              m_m3uParseGeneration = 0; // incremented on each M3U load; stale callbacks are dropped
+    int              m_multiViewRetryDelay[4] = {2, 2, 2, 2};
+    int              m_m3uParseGeneration = 0;
     QTimer          *m_epgListTimer = nullptr;
+    QTimer          *m_fsHideTimer = nullptr;
 
     // Control bar
-    QToolButton    *m_playPauseBtn;
-    QToolButton    *m_skipBackBtn;
-    QToolButton    *m_skipFwdBtn;
-    QToolButton    *m_prevChBtn;
-    QToolButton    *m_nextChBtn;
-    QSlider        *m_seekSlider;
-    QLabel         *m_timeLabel;
-    QLabel         *m_liveLabel;
-    QToolButton    *m_volIcon;
-    QSlider        *m_volumeSlider;
+    QToolButton    *m_playPauseBtn = nullptr;
+    QToolButton    *m_skipBackBtn = nullptr;
+    QToolButton    *m_skipFwdBtn = nullptr;
+    QToolButton    *m_prevChBtn = nullptr;
+    QToolButton    *m_nextChBtn = nullptr;
+    QSlider        *m_seekSlider = nullptr;
+    QLabel         *m_timeLabel = nullptr;
+    QLabel         *m_liveLabel = nullptr;
+    QToolButton    *m_volIcon = nullptr;
+    QSlider        *m_volumeSlider = nullptr;
     QComboBox      *m_speedCombo = nullptr;
-    QToolButton    *m_audioBtn;
-    QToolButton    *m_subBtn;
-    QToolButton    *m_infoBtn;
-    QToolButton    *m_pipBtn;
-    QToolButton    *m_fullscreenBtn;
-    QToolButton    *m_favoriteBtn;
-    QToolButton    *m_recordBtn;
+    QToolButton    *m_audioBtn = nullptr;
+    QToolButton    *m_subBtn = nullptr;
+    QToolButton    *m_infoBtn = nullptr;
+    QToolButton    *m_pipBtn = nullptr;
+    QToolButton    *m_fullscreenBtn = nullptr;
+    QToolButton    *m_favoriteBtn = nullptr;
+    QToolButton    *m_recordBtn = nullptr;
     QToolButton    *m_recordPauseBtn = nullptr;
     QToolButton    *m_recordStopBtn  = nullptr;
-    QToolButton    *m_multiViewBtn;
-    QToolButton    *m_epgToggleBtn;
+    QToolButton    *m_multiViewBtn = nullptr;
+    QToolButton    *m_epgToggleBtn = nullptr;
 
     // EPG / info panel
-    QWidget        *m_epgPanel;
-    QLabel         *m_epgCurrentLabel;
-    QLabel         *m_epgNextLabel;
-    QProgressBar   *m_epgProgress;
+    QWidget        *m_epgPanel = nullptr;
+    QLabel         *m_epgCurrentLabel = nullptr;
+    QLabel         *m_epgNextLabel = nullptr;
+    QProgressBar   *m_epgProgress = nullptr;
 
     // System Tray
     QSystemTrayIcon *m_trayIcon = nullptr;
 
     // Keeps the machine awake / screen unlocked during playback
     SleepInhibitor *m_sleepInhibitor = nullptr;
-
-    // (MultiViewWidget is stored as m_multiViewWidget above)
 
     // Auto Update Timer
     QTimer         *m_autoUpdateTimer = nullptr;
@@ -250,7 +287,6 @@ private:
     // PiP overlay + saved state
     QWidget        *m_pipOverlay = nullptr;
     QLabel         *m_pipChannelLabel = nullptr;
-    QTimer         *m_pipRaiseTimer = nullptr;
     QRect           m_savedGeometry;
     Qt::WindowFlags m_savedWindowFlags;
     QSize           m_savedMinSize;

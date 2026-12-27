@@ -1,7 +1,8 @@
 #include "mainwindow.h"
-#include "mpvwidget.h"
 #include "icons.h"
 #include "localization.h"
+#include "mpvwidget.h"
+#include "security.h"
 
 #include <QMenu>
 #include <QMessageBox>
@@ -14,15 +15,56 @@ void MainWindow::onPlayPause()
 
 void MainWindow::onPauseChanged(bool paused)
 {
-    m_playPauseBtn->setIcon(paused ? Icons::play(m_theme.iconAccent) : Icons::pause(m_theme.iconAccent));
+    if (m_playPauseBtn)
+        m_playPauseBtn->setIcon(paused ? Icons::play(m_theme.iconAccent) : Icons::pause(m_theme.iconAccent));
+    if (paused)
+        onBufferingChanged(false);
     updateSleepInhibit();
+}
+
+void MainWindow::onBufferingChanged(bool buffering)
+{
+    if (!m_bufferingOverlay) return;
+    const bool show = buffering && m_playbackActive && !m_multiViewMode;
+    m_bufferingOverlay->setVisible(show);
+    if (show)
+        repositionOverlays();
+}
+
+void MainWindow::updateVolumeIcon(int vol)
+{
+    if (!m_volIcon) return;
+    if (vol <= 0)
+        m_volIcon->setIcon(Icons::volumeMute(m_theme.iconError));
+    else if (vol < 50)
+        m_volIcon->setIcon(Icons::volumeLow(m_theme.iconMuted));
+    else
+        m_volIcon->setIcon(Icons::volumeUp(m_theme.iconMuted));
+}
+
+void MainWindow::onToggleMute()
+{
+    if (!m_volumeSlider) return;
+    const int cur = m_volumeSlider->value();
+    if (cur > 0) {
+        m_volumeBeforeMute = cur;
+        m_volumeSlider->setValue(0);
+    } else {
+        m_volumeSlider->setValue(m_volumeBeforeMute > 0 ? m_volumeBeforeMute : 100);
+    }
 }
 
 void MainWindow::onVolumeChanged(int value)
 {
-    if (auto *mpv = activeMpv()) mpv->setVolume(value);
-    m_config.volume = value;
-    statusBar()->showMessage(t(QStringLiteral("volume_status")).arg(value), 1500);
+    const int clamped = qBound(0, value, 200);
+    if (auto *mpv = activeMpv()) mpv->setVolume(clamped);
+    if (clamped > 0) m_volumeBeforeMute = clamped;
+    m_config.volume = clamped;
+    m_config.save();
+    updateVolumeIcon(clamped);
+    if (m_volumeSlider)
+        m_volumeSlider->setToolTip(t(QStringLiteral("volume_status")).arg(clamped));
+    statusBar()->showMessage(t(QStringLiteral("volume_status")).arg(clamped), 1500);
 }
 
 void MainWindow::onSpeedChanged(int index)
@@ -51,7 +93,6 @@ void MainWindow::onDurationChanged(double secs)
 {
     const bool isLive = (m_currentChannel.streamType == StreamType::Live);
 
-    // Seek slider stays visible for all streams (live allows rewind)
     m_seekSlider->setEnabled(secs > 0);
     m_liveLabel->setVisible(isLive);
 
@@ -97,18 +138,20 @@ void MainWindow::onShowAudioMenu()
     QMenu menu(this);
     const auto tracks = mpv->trackList();
     bool hasAudio = false;
-    for (const TrackInfo &t : tracks) {
-        if (t.type != QLatin1String("audio")) continue;
+    for (const TrackInfo &tr : tracks) {
+        if (tr.type != QLatin1String("audio")) continue;
         hasAudio = true;
-        QString label = this->t(QStringLiteral("track_n")).arg(t.id);
-        if (!t.lang.isEmpty()) label += QStringLiteral(" [%1]").arg(t.lang);
-        if (!t.title.isEmpty()) label += QStringLiteral(" - %1").arg(t.title);
-        if (!t.codec.isEmpty()) label += QStringLiteral(" (%1)").arg(t.codec);
+        QString label = this->t(QStringLiteral("track_n")).arg(tr.id);
+        if (!tr.lang.isEmpty())  label += QStringLiteral(" [%1]").arg(tr.lang);
+        if (!tr.title.isEmpty()) label += QStringLiteral(" - %1").arg(tr.title);
+        if (!tr.codec.isEmpty()) label += QStringLiteral(" (%1)").arg(tr.codec);
         QAction *act = menu.addAction(label);
         act->setCheckable(true);
-        act->setChecked(t.selected);
-        const int64_t id = t.id;
-        connect(act, &QAction::triggered, this, [this, id]{ if (auto *m = activeMpv()) m->setAudioTrack(id); });
+        act->setChecked(tr.selected);
+        const int64_t id = tr.id;
+        connect(act, &QAction::triggered, this, [this, id]() {
+            if (auto *m = activeMpv()) m->setAudioTrack(id);
+        });
     }
     if (!hasAudio)
         menu.addAction(t(QStringLiteral("no_audio_tracks")))->setEnabled(false);
@@ -123,27 +166,28 @@ void MainWindow::onShowSubMenu()
     const auto tracks = mpv->trackList();
     bool hasSub = false;
 
-    // "Off" option
     QAction *offAct = menu.addAction(t(QStringLiteral("subtitle_off")));
     offAct->setCheckable(true);
     bool anySel = false;
 
-    for (const TrackInfo &t : tracks) {
-        if (t.type != QLatin1String("sub")) continue;
+    for (const TrackInfo &tr : tracks) {
+        if (tr.type != QLatin1String("sub")) continue;
         hasSub = true;
-        if (t.selected) anySel = true;
-        QString label = this->t(QStringLiteral("subtitle_n")).arg(t.id);
-        if (!t.lang.isEmpty()) label += QStringLiteral(" [%1]").arg(t.lang);
-        if (!t.title.isEmpty()) label += QStringLiteral(" - %1").arg(t.title);
+        if (tr.selected) anySel = true;
+        QString label = this->t(QStringLiteral("subtitle_n")).arg(tr.id);
+        if (!tr.lang.isEmpty())  label += QStringLiteral(" [%1]").arg(tr.lang);
+        if (!tr.title.isEmpty()) label += QStringLiteral(" - %1").arg(tr.title);
         QAction *act = menu.addAction(label);
         act->setCheckable(true);
-        act->setChecked(t.selected);
-        const int64_t id = t.id;
-        connect(act, &QAction::triggered, this, [this, id]{ if (auto *m = activeMpv()) m->setSubtitleTrack(id); });
+        act->setChecked(tr.selected);
+        const int64_t id = tr.id;
+        connect(act, &QAction::triggered, this, [this, id]() {
+            if (auto *m = activeMpv()) m->setSubtitleTrack(id);
+        });
     }
     offAct->setChecked(!anySel);
-    connect(offAct, &QAction::triggered, this, [this]{
-        if (auto *m = activeMpv()) m->setSubtitleTrack(0);  // sid=0 disables subtitles
+    connect(offAct, &QAction::triggered, this, [this]() {
+        if (auto *m = activeMpv()) m->setSubtitleTrack(0);
     });
 
     if (!hasSub && menu.actions().size() == 1)
@@ -158,13 +202,14 @@ void MainWindow::onShowMediaInfo()
     const auto tracks = mpv->trackList();
     QString info;
 
-    // General
     info += t(QStringLiteral("channel_info")).arg(m_currentChannel.name);
-    if (!m_currentChannel.streamUrl.isEmpty())
-        info += QStringLiteral("URL: %1\n").arg(m_currentChannel.streamUrl);
+    if (!m_currentChannel.streamUrl.isEmpty()) {
+        // Mask embedded credentials before displaying in UI
+        info += QStringLiteral("URL: %1\n")
+            .arg(Security::maskCredentialsInUrl(m_currentChannel.streamUrl));
+    }
     info += QLatin1Char('\n');
 
-    // Video
     const int vw = mpv->videoWidth();
     const int vh = mpv->videoHeight();
     if (vw > 0 && vh > 0)
@@ -174,20 +219,18 @@ void MainWindow::onShowMediaInfo()
         info += QStringLiteral("  Codec: %1").arg(vc);
     info += QLatin1Char('\n');
 
-    // Audio
     const QString ac = mpv->audioCodec();
     if (!ac.isEmpty())
         info += QStringLiteral("Audio Codec: %1\n").arg(ac);
     info += QLatin1Char('\n');
 
-    // All tracks
     info += t(QStringLiteral("tracks_header"));
-    for (const TrackInfo &t : tracks) {
-        QString line = QStringLiteral("#%1 %2").arg(t.id).arg(t.type);
-        if (!t.lang.isEmpty()) line += QStringLiteral(" [%1]").arg(t.lang);
-        if (!t.title.isEmpty()) line += QStringLiteral(" %1").arg(t.title);
-        if (!t.codec.isEmpty()) line += QStringLiteral(" (%1)").arg(t.codec);
-        if (t.selected) line += QStringLiteral(" ✓");
+    for (const TrackInfo &tr : tracks) {
+        QString line = QStringLiteral("#%1 %2").arg(tr.id).arg(tr.type);
+        if (!tr.lang.isEmpty())  line += QStringLiteral(" [%1]").arg(tr.lang);
+        if (!tr.title.isEmpty()) line += QStringLiteral(" %1").arg(tr.title);
+        if (!tr.codec.isEmpty()) line += QStringLiteral(" (%1)").arg(tr.codec);
+        if (tr.selected)         line += QStringLiteral(" ✓");
         info += line + QLatin1Char('\n');
     }
 

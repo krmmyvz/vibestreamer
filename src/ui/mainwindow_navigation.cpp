@@ -1,82 +1,46 @@
 #include "mainwindow.h"
+#include "channellistmodel.h"
 #include "devstats.h"
+#include "localization.h"
+#include "m3uparser.h"
 #include "mpvwidget.h"
 #include "multiviewwidget.h"
-#include "sourcedialog.h"
+#include "security.h"
+#include "seriesdialog.h"
 #include "settingsdialog.h"
+#include "sorting.h"
+#include "sourcedialog.h"
 #include "xtreamclient.h"
-#include "m3uparser.h"
-#include "imagecache.h"
-#include "localization.h"
 
 #include <QBrush>
 #include <QColor>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFutureWatcher>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QListView>
-#include <QMenu>
 #include <QMessageBox>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QProgressBar>
+#include <QRegularExpression>
+#include <QSaveFile>
 #include <QSet>
-#include <QSortFilterProxyModel>
+#include <QStackedWidget>
 #include <QStandardItem>
 #include <QStandardItemModel>
-#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QSystemTrayIcon>
 #include <QTimer>
 #include <QtConcurrent>
-#include <QFutureWatcher>
 
-// ─── Security helpers (file-local copies for use in this translation unit) ───
-
-static bool isSafeMpvProperty(const QString &name)
-{
-    static const QSet<QString> kAllowed = {
-        QStringLiteral("hwdec"),
-        QStringLiteral("deband"),
-        QStringLiteral("scale"),
-        QStringLiteral("cscale"),
-        QStringLiteral("dscale"),
-        QStringLiteral("dither-depth"),
-        QStringLiteral("correct-downscaling"),
-        QStringLiteral("linear-downscaling"),
-        QStringLiteral("sigmoid-upscaling"),
-        QStringLiteral("interpolation"),
-        QStringLiteral("video-sync"),
-        QStringLiteral("framedrop"),
-        QStringLiteral("audio-channels"),
-        QStringLiteral("demuxer-max-bytes"),
-        QStringLiteral("cache"),
-        QStringLiteral("cache-secs"),
-        QStringLiteral("network-timeout"),
-        QStringLiteral("volume-max"),
-        QStringLiteral("af"),
-        QStringLiteral("vf"),
-        QStringLiteral("deinterlace"),
-        QStringLiteral("blend-subtitles"),
-        QStringLiteral("sub-scale"),
-        QStringLiteral("sub-bold"),
-        QStringLiteral("sub-font"),
-        QStringLiteral("sub-color"),
-    };
-    return kAllowed.contains(name);
-}
-
-static bool isSafeUrl(const QString &url)
-{
-    const QString s = url.trimmed();
-    return s.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive)
-        || s.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive);
-}
+#include <utility>
 
 // ─── M3U disk cache helpers ──────────────────────────────────────────────────
 
@@ -85,33 +49,39 @@ static QString m3uCachePath(const QString &sourceId)
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
                         + QStringLiteral("/m3u");
     QDir().mkpath(dir);
-    // Sanitize sourceId so it's safe as a filename
     QString safe = sourceId;
     safe.replace(QRegularExpression(QStringLiteral("[^a-zA-Z0-9_-]")), QStringLiteral("_"));
     return dir + QLatin1Char('/') + safe + QStringLiteral(".json");
 }
 
+static void removeM3UDiskCache(const QString &sourceId)
+{
+    QFile::remove(m3uCachePath(sourceId));
+}
+
 static QJsonObject channelToJson(const Channel &ch)
 {
     QJsonObject o;
-    o[u"id"]           = ch.id;
-    o[u"name"]         = ch.name;
-    o[u"stream_url"]   = ch.streamUrl;
-    o[u"stream_type"]  = static_cast<int>(ch.streamType);
-    o[u"source_id"]    = ch.sourceId;
-    o[u"category_id"]  = ch.categoryId;
-    o[u"category_name"]= ch.categoryName;
-    o[u"logo_url"]     = ch.logoUrl;
-    o[u"epg_id"]       = ch.epgChannelId;
-    o[u"num"]          = ch.num;
-    o[u"rating"]       = ch.rating;
-    o[u"year"]         = ch.year;
-    o[u"plot"]         = ch.plot;
-    o[u"genre"]        = ch.genre;
-    o[u"duration"]     = ch.duration;
-    o[u"director"]     = ch.director;
-    o[u"cast"]         = ch.cast;
-    o[u"backdrop_url"] = ch.backdropUrl;
+    o[u"id"]            = ch.id;
+    o[u"name"]          = ch.name;
+    o[u"stream_url"]    = ch.streamUrl;
+    o[u"stream_type"]   = static_cast<int>(ch.streamType);
+    o[u"source_id"]     = ch.sourceId;
+    o[u"category_id"]   = ch.categoryId;
+    o[u"category_name"] = ch.categoryName;
+    o[u"logo_url"]      = ch.logoUrl;
+    o[u"epg_id"]        = ch.epgChannelId;
+    o[u"num"]           = ch.num;
+    o[u"rating"]        = ch.rating;
+    o[u"year"]          = ch.year;
+    o[u"plot"]          = ch.plot;
+    o[u"genre"]         = ch.genre;
+    o[u"duration"]      = ch.duration;
+    o[u"director"]      = ch.director;
+    o[u"cast"]          = ch.cast;
+    o[u"backdrop_url"]  = ch.backdropUrl;
+    o[u"http_ua"]       = ch.httpUserAgent;
+    o[u"http_ref"]      = ch.httpReferrer;
     return o;
 }
 
@@ -136,12 +106,16 @@ static Channel channelFromJson(const QJsonObject &o)
     ch.director      = o[u"director"].toString();
     ch.cast          = o[u"cast"].toString();
     ch.backdropUrl   = o[u"backdrop_url"].toString();
+    ch.httpUserAgent = o[u"http_ua"].toString();
+    ch.httpReferrer  = o[u"http_ref"].toString();
     return ch;
 }
 
-// Returns true and populates channels/epgUrl if a valid, fresh cache exists.
+// Returns true and populates channels/epgUrl if a valid cache exists.
+// When ttlHours == 0 ("Manual"), the disk cache stays valid until the user
+// explicitly triggers Refresh Playlist.
 static bool loadM3UDiskCache(const QString &sourceId, int ttlHours,
-                              QList<Channel> &channels, QString &epgUrl)
+                             QList<Channel> &channels, QString &epgUrl)
 {
     const QString path = m3uCachePath(sourceId);
     QFile f(path);
@@ -152,8 +126,7 @@ static bool loadM3UDiskCache(const QString &sourceId, int ttlHours,
 
     const QJsonObject root = doc.object();
     const qint64 savedAt = root[u"saved_at"].toInteger();
-    const int effectiveTtl = ttlHours > 0 ? ttlHours : 24;
-    if (QDateTime::currentSecsSinceEpoch() - savedAt > effectiveTtl * 3600)
+    if (ttlHours > 0 && (QDateTime::currentSecsSinceEpoch() - savedAt > static_cast<qint64>(ttlHours) * 3600))
         return false; // expired
 
     epgUrl = root[u"epg_url"].toString();
@@ -166,7 +139,7 @@ static bool loadM3UDiskCache(const QString &sourceId, int ttlHours,
 }
 
 static void saveM3UDiskCache(const QString &sourceId, const QList<Channel> &channels,
-                              const QString &epgUrl)
+                             const QString &epgUrl)
 {
     QJsonArray arr;
     for (const Channel &ch : channels)
@@ -177,19 +150,101 @@ static void saveM3UDiskCache(const QString &sourceId, const QList<Channel> &chan
     root[u"epg_url"]  = epgUrl;
     root[u"channels"] = arr;
 
-    const QString path    = m3uCachePath(sourceId);
-    const QString tmpPath = path + QStringLiteral(".tmp");
-    QFile f(tmpPath);
+    QSaveFile f(m3uCachePath(sourceId));
     if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         f.write(QJsonDocument(root).toJson(QJsonDocument::Compact));
-        f.flush();
-        f.close();
-        QFile::remove(path);
-        QFile::rename(tmpPath, path);
+        f.commit();
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
+// ─── Sorting helpers (Issue #2) ──────────────────────────────────────────────
+
+static SortOrder nextSortOrder(SortOrder cur)
+{
+    switch (cur) {
+    case SortOrder::Provider: return SortOrder::NameAsc;
+    case SortOrder::NameAsc:  return SortOrder::NameDesc;
+    case SortOrder::NameDesc: return SortOrder::Provider;
+    }
+    return SortOrder::Provider;
+}
+
+void MainWindow::updateSortButtons()
+{
+    const Source *src = currentSource();
+    const SortOrder catOrder  = src ? src->categorySortOrder : SortOrder::Provider;
+    const SortOrder chanOrder = src ? src->channelSortOrder  : SortOrder::Provider;
+
+    auto labelFor = [this](SortOrder o) -> QString {
+        switch (o) {
+        case SortOrder::Provider: return t(QStringLiteral("sort_provider"));
+        case SortOrder::NameAsc:  return QStringLiteral("A–Z");
+        case SortOrder::NameDesc: return QStringLiteral("Z–A");
+        }
+        return t(QStringLiteral("sort_provider"));
+    };
+
+    if (m_catSortBtn) {
+        m_catSortBtn->setText(labelFor(catOrder));
+        m_catSortBtn->setToolTip(t(QStringLiteral("sort_categories_tooltip")));
+        m_catSortBtn->setEnabled(src != nullptr);
+    }
+    if (m_chanSortBtn) {
+        m_chanSortBtn->setText(labelFor(chanOrder));
+        m_chanSortBtn->setToolTip(t(QStringLiteral("sort_channels_tooltip")));
+        m_chanSortBtn->setEnabled(src != nullptr);
+    }
+}
+
+void MainWindow::updateRefreshTooltip()
+{
+    if (!m_refreshSourceBtn) return;
+    const Source *src = currentSource();
+    if (!src) {
+        m_refreshSourceBtn->setToolTip(t(QStringLiteral("refresh_playlist")));
+        m_refreshSourceBtn->setEnabled(false);
+        return;
+    }
+    m_refreshSourceBtn->setEnabled(true);
+    const QString tsText = src->lastUpdated > 0
+        ? QDateTime::fromSecsSinceEpoch(src->lastUpdated).toLocalTime()
+              .toString(QStringLiteral("yyyy-MM-dd HH:mm"))
+        : t(QStringLiteral("never_updated"));
+    const QString keyStr = m_config.shortcuts.value(QStringLiteral("refresh_playlist"), QStringLiteral("F5"));
+    m_refreshSourceBtn->setToolTip(
+        QStringLiteral("%1 (%2)\n%3 %4")
+            .arg(t(QStringLiteral("refresh_playlist")), keyStr,
+                 t(QStringLiteral("last_updated_label")), tsText));
+}
+
+void MainWindow::onCycleCategorySort()
+{
+    Source *src = currentSource();
+    if (!src) return;
+    src->categorySortOrder = nextSortOrder(src->categorySortOrder);
+    m_config.save();
+    updateSortButtons();
+
+    // Preserve currently selected category while re-sorting
+    const QString selectedCatId = m_categoryList->currentIndex().isValid()
+        ? m_categoryList->currentIndex().data(Qt::UserRole).toString()
+        : m_config.lastCategoryId;
+    m_config.lastCategoryId = selectedCatId;
+    populateCategoryModel(m_rawCategories);
+}
+
+void MainWindow::onCycleChannelSort()
+{
+    Source *src = currentSource();
+    if (!src) return;
+    src->channelSortOrder = nextSortOrder(src->channelSortOrder);
+    m_config.save();
+    updateSortButtons();
+
+    populateChannelModel(m_rawChannels);
+}
+
+// ─── Source Management ───────────────────────────────────────────────────────
 
 void MainWindow::loadSourceList()
 {
@@ -199,7 +254,6 @@ void MainWindow::loadSourceList()
         m_sourceCombo->addItem(s.name, s.id);
     m_sourceCombo->blockSignals(false);
 
-    // Restore last stream type tab before loading source (so categories load for the right type)
     if (m_config.statePersistence && m_config.lastStreamType >= 0 && m_config.lastStreamType < m_typeTab->count()) {
         m_typeTab->blockSignals(true);
         m_typeTab->setCurrentIndex(m_config.lastStreamType);
@@ -207,12 +261,9 @@ void MainWindow::loadSourceList()
         m_typeTab->blockSignals(false);
     }
 
-    // Restore last selected source
     int idx = m_config.statePersistence ? m_sourceCombo->findData(m_config.lastSourceId) : -1;
     if (idx < 0 && m_sourceCombo->count() > 0) idx = 0;
     if (idx >= 0) {
-        // If index is already the same (e.g. 0 after clear+add), Qt won't emit
-        // currentIndexChanged, so call onSourceChanged explicitly.
         if (m_sourceCombo->currentIndex() == idx)
             onSourceChanged(idx);
         else
@@ -220,6 +271,9 @@ void MainWindow::loadSourceList()
     } else {
         onSourceChanged(-1);
     }
+    updateEmptyState();
+    updateSortButtons();
+    updateRefreshTooltip();
 }
 
 void MainWindow::invalidateCache()
@@ -229,27 +283,102 @@ void MainWindow::invalidateCache()
     m_m3uCache.clear();
 }
 
+void MainWindow::clearSourceCaches(const QString &sourceId, bool removeDiskCache)
+{
+    for (auto it = m_categoryCache.begin(); it != m_categoryCache.end(); ) {
+        if (it.key().sourceId == sourceId) it = m_categoryCache.erase(it);
+        else ++it;
+    }
+    for (auto it = m_channelCache.begin(); it != m_channelCache.end(); ) {
+        if (it.key().sourceId == sourceId) it = m_channelCache.erase(it);
+        else ++it;
+    }
+    m_m3uCache.remove(sourceId);
+    m_m3uEpgUrls.remove(sourceId);
+    if (removeDiskCache)
+        removeM3UDiskCache(sourceId);
+}
+
+void MainWindow::finishManualRefresh(bool ok, const QString &err)
+{
+    if (!m_manualRefreshActive) return;
+    m_manualRefreshActive = false;
+
+    if (ok) {
+        if (Source *src = currentSource()) {
+            src->lastUpdated = QDateTime::currentSecsSinceEpoch();
+            m_config.save();
+            updateRefreshTooltip();
+            const QString msg = t(QStringLiteral("playlist_refreshed")).arg(src->name);
+            statusBar()->showMessage(msg, 4000);
+            if (m_trayIcon && m_trayIcon->isVisible())
+                m_trayIcon->showMessage(t(QStringLiteral("playlist_update")), msg,
+                                        QSystemTrayIcon::Information, 3000);
+        }
+    } else {
+        const QString msg = t(QStringLiteral("playlist_refresh_failed")) + err;
+        statusBar()->showMessage(msg, 6000);
+        if (m_trayIcon && m_trayIcon->isVisible())
+            m_trayIcon->showMessage(t(QStringLiteral("playlist_update")), msg,
+                                    QSystemTrayIcon::Warning, 4000);
+    }
+}
+
+void MainWindow::onRefreshSource()
+{
+    Source *src = currentSource();
+    if (!src) return;
+
+    // Abort any in-flight M3U request before starting fresh download
+    if (m_m3uNam) {
+        m_m3uNam->deleteLater();
+        m_m3uNam = nullptr;
+    }
+    m_loadingChannels = false;
+    m_manualRefreshActive = true;
+
+    statusBar()->showMessage(t(QStringLiteral("refreshing_playlist")).arg(src->name));
+
+    // Purge ONLY the active source's RAM & disk caches
+    clearSourceCaches(src->id, true);
+
+    // Refresh EPG for this source
+    if (!src->epgUrl.isEmpty())
+        m_epg->load(src->epgUrl);
+    else if (src->sourceType == SourceType::Xtream && m_client)
+        m_epg->load(m_client->epgUrl());
+
+    // Reload categories & channels for the active source
+    loadCategories(src->id, m_streamType);
+}
+
 void MainWindow::onSourceChanged(int index)
 {
-    // Abort any in-flight M3U download to prevent stale callbacks and wasted bandwidth
     if (m_m3uNam) {
         m_m3uNam->deleteLater();
         m_m3uNam = nullptr;
     }
 
-    if(m_catModel) m_catModel->clear();
-    if(m_chanModel) m_chanModel->clear();
-    m_allChannels.clear();
+    if (m_catModel)  m_catModel->clear();
+    if (m_chanModel) m_chanModel->clear();
+    m_rawCategories.clear();
+    m_rawChannels.clear();
     m_loadingChannels = false;
-    invalidateCache();
+    m_manualRefreshActive = false;
 
     if (index < 0 || index >= m_config.sources.size()) {
         delete m_client; m_client = nullptr;
+        m_epg->clear();
+        updateSortButtons();
+        updateRefreshTooltip();
+        updateEmptyState();
         return;
     }
 
     const Source &src = m_config.sources[index];
     m_config.lastSourceId = src.id;
+    updateSortButtons();
+    updateRefreshTooltip();
 
     if (src.sourceType == SourceType::Xtream) {
         delete m_client;
@@ -259,12 +388,16 @@ void MainWindow::onSourceChanged(int index)
             m_epg->load(src.epgUrl);
         else if (!src.serverUrl.isEmpty())
             m_epg->load(m_client->epgUrl());
+        else
+            m_epg->clear();
     } else {
         delete m_client;
         m_client = nullptr;
 
         if (!src.epgUrl.isEmpty())
             m_epg->load(src.epgUrl);
+        else
+            m_epg->clear();
     }
 
     loadCategories(src.id, m_streamType);
@@ -272,11 +405,11 @@ void MainWindow::onSourceChanged(int index)
 
 void MainWindow::onAddSource()
 {
-    SourceDialog dlg(m_config.language, this);
+    SourceDialog dlg(this);
     if (dlg.exec() == QDialog::Accepted) {
         Source src = dlg.source();
         m_config.addSource(src);
-        m_config.lastSourceId = src.id;  // So loadSourceList selects the new source
+        m_config.lastSourceId = src.id;
         loadSourceList();
     }
 }
@@ -285,12 +418,18 @@ void MainWindow::onEditSource()
 {
     const int idx = m_sourceCombo->currentIndex();
     if (idx < 0 || idx >= m_config.sources.size()) return;
-    SourceDialog dlg(m_config.sources[idx], m_config.language, this);
+    const Source before = m_config.sources[idx];
+    SourceDialog dlg(before, this);
     if (dlg.exec() == QDialog::Accepted) {
-        m_config.updateSource(dlg.source());
-        const QString id = m_sourceCombo->currentData().toString();
+        const Source updated = dlg.source();
+        const bool urlChanged = (before.m3uUrl != updated.m3uUrl)
+                             || (before.serverUrl != updated.serverUrl)
+                             || (before.username != updated.username)
+                             || (before.sourceType != updated.sourceType);
+        m_config.updateSource(updated);
+        clearSourceCaches(updated.id, urlChanged);
+        m_config.lastSourceId = updated.id;
         loadSourceList();
-        m_sourceCombo->setCurrentIndex(m_sourceCombo->findData(id));
     }
 }
 
@@ -301,7 +440,20 @@ void MainWindow::onRemoveSource()
     if (QMessageBox::question(this, t(QStringLiteral("delete_title")),
             t(QStringLiteral("delete_confirm")))
         != QMessageBox::Yes) return;
-    m_config.removeSource(m_config.sources[idx].id);
+
+    const QString removedId = m_config.sources[idx].id;
+    clearSourceCaches(removedId, true);
+
+    if (m_currentChannel.sourceId == removedId) {
+        if (m_mpv) m_mpv->stop();
+        m_currentChannel = Channel{};
+        m_playbackActive = false;
+        updateSleepInhibit();
+        if (m_emptyStatePage && !m_multiViewMode)
+            m_playerStack->setCurrentWidget(m_emptyStatePage);
+    }
+
+    m_config.removeSource(removedId);
     loadSourceList();
 }
 
@@ -312,13 +464,22 @@ void MainWindow::onOpenSettings()
     if (dlg.exec() == QDialog::Accepted) {
         dlg.applyTo(m_config);
         applyTheme();
+        setupShortcuts();
+
+        // Apply updated MPV settings immediately to active player(s)
+        applyMpvConfigTo(m_mpv);
+        if (m_multiViewWidget) {
+            for (int i = 0; i < 4; ++i)
+                applyMpvConfigTo(m_multiViewWidget->player(i));
+        }
+
         if (previousLanguage != m_config.language) {
             I18n::instance().setLanguage(m_config.language);
             retranslateUi();
-            statusBar()->showMessage(
-                t(QStringLiteral("language_updated")),
-                2500
-            );
+            // Re-sort using new locale collation if currently sorted alphabetically
+            populateCategoryModel(m_rawCategories);
+            populateChannelModel(m_rawChannels);
+            statusBar()->showMessage(t(QStringLiteral("language_updated")), 2500);
         }
         if (m_trayIcon) {
             m_trayIcon->setVisible(m_config.minimizeToTray);
@@ -326,81 +487,109 @@ void MainWindow::onOpenSettings()
     }
 }
 
+// ─── Categories & Channels ───────────────────────────────────────────────────
+
 void MainWindow::onStreamTypeChanged(int tab)
 {
-    m_streamType = static_cast<StreamType>(tab);  // 0=Live 1=VOD 2=Series
+    m_streamType = static_cast<StreamType>(tab);
     m_config.lastStreamType = tab;
-    const int srcIdx = m_sourceCombo->currentIndex();
-    if (srcIdx < 0 || srcIdx >= m_config.sources.size()) return;
-    loadCategories(m_config.sources[srcIdx].id, m_streamType);
+    const Source *src = currentSource();
+    if (!src) return;
+    loadCategories(src->id, m_streamType);
+}
+
+void MainWindow::populateCategoryModel(const QList<Category> &rawCats)
+{
+    m_rawCategories = rawCats;
+
+    QList<Category> displayCats = rawCats;
+    const Source *src = currentSource();
+    if (src && src->categorySortOrder != SortOrder::Provider) {
+        Sorting::sortCategories(displayCats, src->categorySortOrder, m_config.language);
+    }
+
+    m_catModel->clear();
+    QList<QStandardItem*> items;
+    auto *favItem = new QStandardItem(t(QStringLiteral("favorites")));
+    favItem->setData(QStringLiteral("__FAVORITES__"), Qt::UserRole);
+    favItem->setForeground(QBrush(QColor(m_theme.warning)));
+    items.append(favItem);
+
+    auto *allItem = new QStandardItem(t(QStringLiteral("all")));
+    allItem->setData(QString{}, Qt::UserRole);
+    items.append(allItem);
+
+    for (const Category &c : displayCats) {
+        auto *item = new QStandardItem(c.name);
+        item->setData(c.id, Qt::UserRole);
+        item->setToolTip(c.name);
+        items.append(item);
+    }
+    m_catModel->appendColumn(items);
+
+    if (m_catModel->rowCount() > 1) {
+        int restoreIdx = 1; // default to "All"
+        if (m_config.statePersistence && !m_config.lastCategoryId.isEmpty()) {
+            for (int r = 0; r < m_catModel->rowCount(); ++r) {
+                if (m_catModel->item(r)->data(Qt::UserRole).toString() == m_config.lastCategoryId) {
+                    restoreIdx = r;
+                    break;
+                }
+            }
+        }
+        m_categoryList->setCurrentIndex(m_catModel->index(restoreIdx, 0));
+        loadChannels(m_catModel->item(restoreIdx)->data(Qt::UserRole).toString());
+    }
+}
+
+void MainWindow::populateChannelModel(QList<Channel> channels)
+{
+    m_rawChannels = std::move(channels);
+
+    QList<Channel> displayList = m_rawChannels;
+    for (Channel &ch : displayList)
+        ch.isFavorite = m_config.isFavorite(ch.streamUrl);
+
+    const Source *src = currentSource();
+    if (src && src->channelSortOrder != SortOrder::Provider) {
+        Sorting::sortChannels(displayList, src->channelSortOrder, m_config.language);
+    }
+
+    m_chanModel->setChannels(std::move(displayList));
+    applySearchFilter();
 }
 
 void MainWindow::loadCategories(const QString &sourceId, StreamType type)
 {
-    if(m_catModel) m_catModel->clear();
-    if(m_chanModel) m_chanModel->clear();
-    m_allChannels.clear();
+    if (m_catModel)  m_catModel->clear();
+    if (m_chanModel) m_chanModel->clear();
+    m_rawCategories.clear();
+    m_rawChannels.clear();
 
     const Source *src = m_config.getSource(sourceId);
     if (!src) return;
 
-    // Helper to populate category list from a QList<Category>
-    auto populateCats = [this](const QList<Category> &cats) {
-        m_categories = cats;
-        m_catModel->clear();
-        QList<QStandardItem*> items;
-        auto *favItem = new QStandardItem(t(QStringLiteral("favorites")));
-        favItem->setData(QStringLiteral("__FAVORITES__"), Qt::UserRole);
-        favItem->setForeground(QBrush(QColor(m_theme.warning)));
-        items.append(favItem);
-
-        auto *allItem = new QStandardItem(t(QStringLiteral("all")));
-        allItem->setData(QString{}, Qt::UserRole);
-        items.append(allItem);
-
-        for (const Category &c : cats) {
-            auto *item = new QStandardItem(c.name);
-            item->setData(c.id, Qt::UserRole);
-            items.append(item);
-        }
-        m_catModel->appendColumn(items);
-        if (m_catModel->rowCount() > 1) {
-            int restoreIdx = 1; // default to "All"
-            if (m_config.statePersistence && !m_config.lastCategoryId.isEmpty()) {
-                for (int r = 0; r < m_catModel->rowCount(); ++r) {
-                    if (m_catModel->item(r)->data(Qt::UserRole).toString() == m_config.lastCategoryId) {
-                        restoreIdx = r;
-                        break;
-                    }
-                }
-            }
-            m_categoryList->setCurrentIndex(m_catModel->index(restoreIdx, 0));
-            loadChannels(m_catModel->item(restoreIdx)->data(Qt::UserRole).toString());
-        }
-    };
-
     if (src->sourceType == SourceType::M3U) {
         if (m_m3uCache.contains(src->id)) {
-            // Extract categories from cached M3U
-            QSet<QString> uniqueCats;
+            // Preserve provider order of categories as they appear in the M3U playlist
+            QSet<QString> seen;
+            QList<Category> catList;
             const auto &channels = m_m3uCache.value(src->id);
             for (const Channel &ch : channels) {
-                if (ch.streamType == type && !ch.categoryName.isEmpty())
-                    uniqueCats.insert(ch.categoryName);
+                if (ch.streamType == type && !ch.categoryName.isEmpty() && !seen.contains(ch.categoryName)) {
+                    seen.insert(ch.categoryName);
+                    Category cat;
+                    cat.id         = ch.categoryName;
+                    cat.name       = ch.categoryName;
+                    cat.streamType = type;
+                    cat.sourceId   = src->id;
+                    catList.append(std::move(cat));
+                }
             }
-            QList<Category> catList;
-            for (const QString &cName : uniqueCats)
-                catList.append({cName, cName}); // ID = Name for M3U
-
-            // Sort categories alphabetically
-            std::sort(catList.begin(), catList.end(), [](const Category &a, const Category &b){
-                return a.name < b.name;
-            });
-
-            populateCats(catList);
+            populateCategoryModel(catList);
         } else {
-            // Not loaded yet, just add Favorites/All and trigger load
-            populateCats({});
+            // Not loaded yet — populate Favorites/All and trigger M3U load
+            populateCategoryModel({});
         }
         return;
     }
@@ -409,25 +598,28 @@ void MainWindow::loadCategories(const QString &sourceId, StreamType type)
 
     const CacheKey key{sourceId, type, {}};
     if (m_categoryCache.contains(key)) {
-        populateCats(m_categoryCache.value(key));
+        populateCategoryModel(m_categoryCache.value(key));
         return;
     }
 
     statusBar()->showMessage(t(QStringLiteral("loading_categories")));
     m_loadingProgress->setVisible(true);
-    m_loadingProgress->setRange(0, 0); // indeterminate
+    m_loadingProgress->setRange(0, 0);
 
-    auto onDone = [this, populateCats, key](QList<Category> cats, QString err) {
+    auto onDone = [this, key, sourceId](QList<Category> cats, QString err) {
+        if (!currentSource() || currentSource()->id != sourceId)
+            return;
         statusBar()->clearMessage();
         m_loadingProgress->setVisible(false);
         if (!err.isEmpty()) {
             statusBar()->showMessage(t(QStringLiteral("category_load_error")) + err, 6000);
+            finishManualRefresh(false, err);
             return;
         }
         if (m_categoryCache.size() >= 50) m_categoryCache.clear();
         m_categoryCache.insert(key, cats);
         DEV_STAT("category_cache_keys", m_categoryCache.size());
-        populateCats(cats);
+        populateCategoryModel(cats);
     };
 
     switch (type) {
@@ -447,104 +639,76 @@ void MainWindow::onCategorySelected(const QModelIndex &item)
 
 void MainWindow::loadChannels(const QString &categoryId)
 {
-    if(m_chanModel) m_chanModel->clear();
-    m_allChannels.clear();
+    if (m_chanModel) m_chanModel->clear();
+    m_rawChannels.clear();
 
-    const int srcIdx = m_sourceCombo->currentIndex();
-    if (srcIdx < 0 || srcIdx >= m_config.sources.size()) return;
-    const Source &src = m_config.sources[srcIdx];
+    const Source *srcPtr = currentSource();
+    if (!srcPtr) return;
+    const Source src = *srcPtr;
 
-    // Helper to finalize channels after loading (sort + mark favorites + filter)
     auto finalize = [this](QList<Channel> channels) {
-        // Sort: by channel number first (if present), then alphabetically
-        std::sort(channels.begin(), channels.end(), [](const Channel &a, const Channel &b) {
-            if (a.num > 0 && b.num > 0) return a.num < b.num;
-            if (a.num > 0) return true;
-            if (b.num > 0) return false;
-            return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
-        });
-        m_allChannels = std::move(channels);
-        for (Channel &ch : m_allChannels)
-            ch.isFavorite = m_config.isFavorite(ch.streamUrl);
-        populateChannelList(m_allChannels);
-        applySearchFilter();
+        populateChannelModel(std::move(channels));
         m_loadingChannels = false;
         m_loadingProgress->setVisible(false);
         statusBar()->clearMessage();
+        finishManualRefresh(true);
 
         // Resume last channel on first load after startup
-        // Deferred via single-shot timer so the GUI can finish painting first
         if (m_config.statePersistence && m_resumePending && !m_config.lastChannelId.isEmpty()) {
             m_resumePending = false;
             const QString resumeId       = m_config.lastChannelId;
             const QString resumeSourceId = m_config.lastChannelSourceId;
-            QTimer::singleShot(1000, this, [this, resumeId, resumeSourceId]() {
-                for (int i = 0; i < m_allChannels.size(); ++i) {
-                    if (m_allChannels[i].id == resumeId && m_allChannels[i].sourceId == resumeSourceId) {
-                        QModelIndex sourceIdx = m_chanModel->index(i, 0);
-                        QModelIndex proxyIdx = m_proxyModel->mapFromSource(sourceIdx);
-                        if (proxyIdx.isValid()) {
-                            m_channelList->setCurrentIndex(proxyIdx);
-                        }
-                        m_currentChannel = m_allChannels[i];
-                        updateFavoriteButton(m_currentChannel);
-                        if (m_currentChannel.streamType == StreamType::Live)
-                            updateEpgPanel(m_currentChannel);
-                        else
-                            updateInfoPanel(m_currentChannel);
-                        playChannel(m_currentChannel);
-                        break;
-                    }
-                }
+            QTimer::singleShot(500, this, [this, resumeId, resumeSourceId]() {
+                const int row = m_chanModel->findByIdAndSource(resumeId, resumeSourceId);
+                if (row < 0) return;
+                const Channel *ch = m_chanModel->channelAt(row);
+                if (!ch || ch->streamType == StreamType::Series) return;
+
+                const QModelIndex proxyIdx = m_proxyModel->mapFromSource(m_chanModel->index(row, 0));
+                if (proxyIdx.isValid())
+                    m_channelList->setCurrentIndex(proxyIdx);
+
+                m_currentChannel = *ch;
+                updateFavoriteButton(m_currentChannel);
+                if (m_currentChannel.streamType == StreamType::Live)
+                    updateEpgPanel(m_currentChannel);
+                else
+                    updateInfoPanel(m_currentChannel);
+                playChannel(m_currentChannel);
             });
         }
     };
 
     // ── M3U source ──────────────────────────────────────────────────
     if (src.sourceType == SourceType::M3U) {
-        // Check M3U cache — the full channel list (all types) is cached per sourceId
         if (m_m3uCache.contains(src.id)) {
             QList<Channel> filtered;
             const auto &all = m_m3uCache.value(src.id);
-
-            // First pass: identify favorites (since they are stored in config)
-            // Ideally we do this once, but let's just do it on filter for now.
-            // Actually finalizing sets them, so we assume finalize handles UI,
-            // but we need to know isFavorite BEFORE filtering if user selected Favorites.
-
             for (const Channel &ch : all) {
-                if (ch.streamType != m_streamType) continue; // Must match current tab (Live/VOD/Series)
-
-                // Check favorite status now for filtering
-                bool isFav = m_config.isFavorite(ch.streamUrl);
-
-                if (categoryId == QStringLiteral("__FAVORITES__")) {
-                    if (isFav) filtered.append(ch);
-                }
-                else if (categoryId.isEmpty()) {
-                    // "All" category
+                if (ch.streamType != m_streamType) continue;
+                if (categoryId == QLatin1String("__FAVORITES__")) {
+                    if (m_config.isFavorite(ch.streamUrl))
+                        filtered.append(ch);
+                } else if (categoryId.isEmpty() || ch.categoryName == categoryId) {
                     filtered.append(ch);
                 }
-                else {
-                    // Specific category
-                    if (ch.categoryName == categoryId)
-                        filtered.append(ch);
-                }
             }
-            finalize(filtered);
+            finalize(std::move(filtered));
             return;
         }
 
-        if (m_loadingChannels) return;  // prevent duplicate requests
+        if (m_loadingChannels) return;
         m_loadingChannels = true;
         const int generation = ++m_m3uParseGeneration;
 
-        // ── Check disk cache first ──────────────────────────────────────────
+        // Check disk cache first (unless manual refresh already deleted it)
         {
             QList<Channel> cached;
             QString cachedEpgUrl;
             if (loadM3UDiskCache(src.id, src.autoUpdateIntervalHours, cached, cachedEpgUrl)) {
                 m_m3uCache.insert(src.id, cached);
+                if (!cachedEpgUrl.isEmpty())
+                    m_m3uEpgUrls.insert(src.id, cachedEpgUrl);
                 m_loadingChannels = false;
                 if (!cachedEpgUrl.isEmpty() && src.epgUrl.isEmpty())
                     m_epg->load(cachedEpgUrl);
@@ -554,27 +718,110 @@ void MainWindow::loadChannels(const QString &categoryId)
         }
 
         statusBar()->showMessage(t(QStringLiteral("loading_m3u")));
-
         m_loadingProgress->setVisible(true);
-        m_loadingProgress->setRange(0, 0); // indeterminate
+        m_loadingProgress->setRange(0, 0);
 
-        if (!isSafeUrl(src.m3uUrl)) {
+        auto handleParsedM3U = [this, src, generation](M3UParser::Result result) {
+            if (generation != m_m3uParseGeneration) {
+                m_loadingChannels = false;
+                return;
+            }
+            const bool isSameSource = (currentSource() && currentSource()->id == src.id);
+            QList<Channel> all = std::move(result.channels);
+            if (all.isEmpty()) {
+                m_loadingChannels = false;
+                if (isSameSource) {
+                    m_loadingProgress->setVisible(false);
+                    statusBar()->showMessage(t(QStringLiteral("m3u_empty")), 4000);
+                    finishManualRefresh(false, t(QStringLiteral("m3u_empty")));
+                }
+                return;
+            }
+
+            m_m3uCache.insert(src.id, all);
+            if (!result.epgUrl.isEmpty())
+                m_m3uEpgUrls.insert(src.id, result.epgUrl);
+
+            // Persist to disk cache and record lastUpdated timestamp
+            saveM3UDiskCache(src.id, all, result.epgUrl);
+            if (Source *liveSrc = m_config.getSource(src.id)) {
+                liveSrc->lastUpdated = QDateTime::currentSecsSinceEpoch();
+                m_config.save();
+                if (isSameSource)
+                    updateRefreshTooltip();
+            }
+
+            if (src.epgUrl.isEmpty() && !result.epgUrl.isEmpty())
+                m_epg->load(result.epgUrl);
+
             m_loadingChannels = false;
-            m_loadingProgress->setVisible(false);
-            statusBar()->showMessage(t(QStringLiteral("m3u_load_error")) + QStringLiteral("Invalid URL scheme"), 6000);
+            if (isSameSource) {
+                m_loadingProgress->setVisible(false);
+                loadCategories(src.id, m_streamType);
+            }
+        };
+
+        // Support local M3U files (file:// URLs or filesystem paths)
+        QString localPath;
+        if (Security::isLocalM3UPath(src.m3uUrl, &localPath)) {
+            auto *watcher = new QFutureWatcher<std::pair<QString, M3UParser::Result>>(this);
+            connect(watcher, &QFutureWatcher<std::pair<QString, M3UParser::Result>>::finished,
+                    this, [this, watcher, src, generation, handleParsedM3U]() {
+                auto outcome = watcher->result();
+                watcher->deleteLater();
+                if (generation != m_m3uParseGeneration) {
+                    m_loadingChannels = false;
+                    return;
+                }
+                if (!outcome.first.isEmpty()) {
+                    m_loadingChannels = false;
+                    m_loadingProgress->setVisible(false);
+                    statusBar()->showMessage(t(QStringLiteral("m3u_load_error")) + outcome.first, 6000);
+                    finishManualRefresh(false, outcome.first);
+                    return;
+                }
+                handleParsedM3U(std::move(outcome.second));
+            });
+
+            watcher->setFuture(QtConcurrent::run([localPath, srcId = src.id]() -> std::pair<QString, M3UParser::Result> {
+                QFile f(localPath);
+                if (!f.open(QIODevice::ReadOnly))
+                    return {QStringLiteral("Cannot open file: ") + localPath, {}};
+                constexpr qint64 kMaxM3UBytes = 100LL * 1024 * 1024;
+                if (f.size() > kMaxM3UBytes)
+                    return {QStringLiteral("File exceeds 100 MB limit"), {}};
+                const QByteArray raw = f.read(kMaxM3UBytes + 1);
+                if (raw.size() > kMaxM3UBytes)
+                    return {QStringLiteral("File exceeds 100 MB limit"), {}};
+                return {{}, M3UParser::parse(QString::fromUtf8(raw), srcId)};
+            }));
             return;
         }
 
+        // Remote HTTP(S) M3U download
+        if (!Security::isSafeHttpUrl(src.m3uUrl)) {
+            m_loadingChannels = false;
+            m_loadingProgress->setVisible(false);
+            const QString err = QStringLiteral("Invalid URL scheme");
+            statusBar()->showMessage(t(QStringLiteral("m3u_load_error")) + err, 6000);
+            finishManualRefresh(false, err);
+            return;
+        }
+
+        const QString ua = QStringLiteral("Vibestreamer/%1").arg(
+            QCoreApplication::applicationVersion().isEmpty()
+                ? QStringLiteral("1.3.5")
+                : QCoreApplication::applicationVersion());
+
         m_m3uNam = new QNetworkAccessManager(this);
         QNetworkRequest req{QUrl(src.m3uUrl)};
-        req.setRawHeader("User-Agent", "Vibestreamer/2.0");
+        req.setRawHeader("User-Agent", ua.toUtf8());
         req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
-        req.setTransferTimeout(60000); // Increased timeout to 60s
+        req.setTransferTimeout(60000);
         QNetworkReply *reply = m_m3uNam->get(req);
-        connect(reply, &QNetworkReply::finished, this, [this, reply, src, finalize, generation]() {
-            // NAM was deleted on source switch — nothing to do
-            if (!m_m3uNam) {
+        connect(reply, &QNetworkReply::finished, this, [this, reply, src, generation, handleParsedM3U]() {
+            if (!m_m3uNam || generation != m_m3uParseGeneration) {
                 reply->deleteLater();
                 return;
             }
@@ -582,78 +829,40 @@ void MainWindow::loadChannels(const QString &categoryId)
             m_m3uNam = nullptr;
 
             if (reply->error() != QNetworkReply::NoError) {
-                const int currentSrcIdx = m_sourceCombo->currentIndex();
-                bool isSameSource = (currentSrcIdx >= 0 && m_config.sources[currentSrcIdx].id == src.id);
-                if (isSameSource) {
-                    m_loadingChannels = false;
-                    m_loadingProgress->setVisible(false);
-                    statusBar()->showMessage(
-                        t(QStringLiteral("m3u_load_error")) + reply->errorString(), 5000);
-                } else {
-                    m_loadingChannels = false;
-                }
+                const QString err = reply->errorString();
                 reply->deleteLater();
+                m_loadingChannels = false;
+                if (currentSource() && currentSource()->id == src.id) {
+                    m_loadingProgress->setVisible(false);
+                    statusBar()->showMessage(t(QStringLiteral("m3u_load_error")) + err, 5000);
+                    finishManualRefresh(false, err);
+                }
                 return;
             }
 
-            constexpr qint64 kMaxM3UBytes = 100LL * 1024 * 1024; // 100 MB
+            constexpr qint64 kMaxM3UBytes = 100LL * 1024 * 1024;
             const QByteArray raw = reply->read(kMaxM3UBytes + 1);
             reply->deleteLater();
 
             if (raw.size() > kMaxM3UBytes) {
                 m_loadingChannels = false;
                 m_loadingProgress->setVisible(false);
-                statusBar()->showMessage(t(QStringLiteral("m3u_load_error")) + QStringLiteral("Response too large (>100 MB)"), 6000);
+                const QString err = QStringLiteral("Response too large (>100 MB)");
+                statusBar()->showMessage(t(QStringLiteral("m3u_load_error")) + err, 6000);
+                finishManualRefresh(false, err);
                 return;
             }
 
-            // Offload parsing to background thread
             auto *watcher = new QFutureWatcher<M3UParser::Result>(this);
-            connect(watcher, &QFutureWatcher<M3UParser::Result>::finished, this, [this, watcher, src, finalize, generation]() {
+            connect(watcher, &QFutureWatcher<M3UParser::Result>::finished, this,
+                    [watcher, handleParsedM3U]() {
                 M3UParser::Result result = watcher->result();
                 watcher->deleteLater();
-
-                // Drop stale parse results from a previous source load
-                if (generation != m_m3uParseGeneration) {
-                    m_loadingChannels = false;
-                    return;
-                }
-
-                const int currentSrcIdx = m_sourceCombo->currentIndex();
-                bool isSameSource = (currentSrcIdx >= 0 && m_config.sources[currentSrcIdx].id == src.id);
-
-                QList<Channel> all = std::move(result.channels);
-                if (all.isEmpty()) {
-                    if (isSameSource) {
-                        m_loadingChannels = false;
-                        m_loadingProgress->setVisible(false);
-                        statusBar()->showMessage(t(QStringLiteral("m3u_empty")), 4000);
-                    }
-                    return;
-                }
-
-                m_m3uCache.insert(src.id, all);
-
-                // Persist to disk so next startup skips the download
-                saveM3UDiskCache(src.id, all, result.epgUrl);
-
-                // Check for embedded EPG URL
-                if (src.epgUrl.isEmpty() && !result.epgUrl.isEmpty()) {
-                    m_epg->load(result.epgUrl);
-                }
-
-                if (isSameSource) {
-                    m_loadingChannels = false;
-                    m_loadingProgress->setVisible(false);
-                    loadCategories(src.id, m_streamType);
-                } else {
-                    m_loadingChannels = false;
-                }
+                handleParsedM3U(std::move(result));
             });
 
             watcher->setFuture(QtConcurrent::run([raw, srcId = src.id]() {
-                const QString text = QString::fromUtf8(raw);
-                return M3UParser::parse(text, srcId);
+                return M3UParser::parse(QString::fromUtf8(raw), srcId);
             }));
         });
         return;
@@ -668,7 +877,7 @@ void MainWindow::loadChannels(const QString &categoryId)
         return;
     }
 
-    if (m_loadingChannels) return;  // prevent duplicate requests
+    if (m_loadingChannels) return;
 
     // Xtream Favorites: load all channels (or use cache) then filter
     if (categoryId == QLatin1String("__FAVORITES__")) {
@@ -678,34 +887,40 @@ void MainWindow::loadChannels(const QString &categoryId)
             for (const Channel &ch : m_channelCache.value(allKey))
                 if (m_config.isFavorite(ch.streamUrl))
                     favs.append(ch);
-            finalize(favs);
+            finalize(std::move(favs));
             return;
         }
-        // Need to fetch all channels first, then filter
         m_loadingChannels = true;
         m_loadingProgress->setVisible(true);
         m_loadingProgress->setRange(0, 0);
         statusBar()->showMessage(t(QStringLiteral("loading_favorites")));
-        auto onAllDone = [this, finalize, allKey](QList<Channel> channels, QString err) {
+        auto onAllDone = [this, finalize, allKey, srcId = src.id](QList<Channel> channels, QString err) {
+            if (!currentSource() || currentSource()->id != srcId) return;
             m_loadingChannels = false;
             m_loadingProgress->setVisible(false);
             statusBar()->clearMessage();
             if (!err.isEmpty()) {
                 statusBar()->showMessage(t(QStringLiteral("channel_load_error")) + err, 6000);
+                finishManualRefresh(false, err);
                 return;
             }
             if (m_channelCache.size() >= 50) m_channelCache.clear();
             m_channelCache.insert(allKey, channels);
             DEV_STAT("channel_cache_keys", m_channelCache.size());
+            if (Source *liveSrc = m_config.getSource(srcId)) {
+                liveSrc->lastUpdated = QDateTime::currentSecsSinceEpoch();
+                m_config.save();
+                updateRefreshTooltip();
+            }
             QList<Channel> favs;
             for (const Channel &ch : channels)
                 if (m_config.isFavorite(ch.streamUrl))
                     favs.append(ch);
-            finalize(favs);
+            finalize(std::move(favs));
         };
         switch (m_streamType) {
-        case StreamType::Live:   m_client->getLiveStreams({}, onAllDone);  break;
-        case StreamType::VOD:    m_client->getVodStreams({}, onAllDone);   break;
+        case StreamType::Live:   m_client->getLiveStreams({}, onAllDone); break;
+        case StreamType::VOD:    m_client->getVodStreams({}, onAllDone);  break;
         case StreamType::Series: m_client->getSeries({}, onAllDone);      break;
         }
         return;
@@ -716,64 +931,42 @@ void MainWindow::loadChannels(const QString &categoryId)
     m_loadingProgress->setRange(0, 0);
     statusBar()->showMessage(t(QStringLiteral("loading_channels")));
 
-    auto onDone = [this, finalize, key](QList<Channel> channels, QString err) {
+    auto onDone = [this, finalize, key, srcId = src.id](QList<Channel> channels, QString err) {
+        if (!currentSource() || currentSource()->id != srcId) return;
         m_loadingChannels = false;
         m_loadingProgress->setVisible(false);
         statusBar()->clearMessage();
         if (!err.isEmpty()) {
             statusBar()->showMessage(t(QStringLiteral("channel_load_error")) + err, 6000);
+            finishManualRefresh(false, err);
             return;
         }
         if (m_channelCache.size() >= 50) m_channelCache.clear();
         m_channelCache.insert(key, channels);
         DEV_STAT("channel_cache_keys", m_channelCache.size());
-        finalize(channels);
+        if (Source *liveSrc = m_config.getSource(srcId)) {
+            liveSrc->lastUpdated = QDateTime::currentSecsSinceEpoch();
+            m_config.save();
+            updateRefreshTooltip();
+        }
+        finalize(std::move(channels));
     };
 
     switch (m_streamType) {
-    case StreamType::Live:   m_client->getLiveStreams(categoryId, onDone);  break;
-    case StreamType::VOD:    m_client->getVodStreams(categoryId, onDone);   break;
+    case StreamType::Live:   m_client->getLiveStreams(categoryId, onDone); break;
+    case StreamType::VOD:    m_client->getVodStreams(categoryId, onDone);  break;
     case StreamType::Series: m_client->getSeries(categoryId, onDone);      break;
     }
 }
 
-void MainWindow::populateChannelList(const QList<Channel> &channels)
+void MainWindow::onChannelSelected(const QModelIndex &proxyIdx)
 {
-    m_channelList->setUpdatesEnabled(false);
-    if(m_chanModel) m_chanModel->clear();
-    m_logoUrlToRows.clear();
+    if (!proxyIdx.isValid()) return;
+    const QModelIndex srcIdx = m_proxyModel->mapToSource(proxyIdx);
+    const Channel *ch = m_chanModel->channelAt(srcIdx.row());
+    if (!ch) return;
 
-    int idx = 0;
-    for (const Channel &ch : channels) {
-        const QString prefix = ch.isFavorite ? QStringLiteral("★ ") : QString{};
-        const QString numStr = ch.num > 0
-            ? QString::number(ch.num) + QStringLiteral(". ")
-            : QString::number(idx + 1) + QStringLiteral(". ");
-
-        auto *item = new QStandardItem(prefix + numStr + ch.name);
-        m_chanModel->appendRow(item);
-        item->setData(ch.streamUrl, Qt::UserRole);
-        item->setToolTip(ch.plot.isEmpty() ? ch.name : ch.plot.left(200));
-
-        if (!ch.logoUrl.isEmpty()) {
-            m_logoUrlToRows[ch.logoUrl].append(idx);
-            bool ok = false;
-            QPixmap pix = ImageCache::instance().get(ch.logoUrl, &ok);
-            if (ok)
-                item->setIcon(QIcon(pix));
-        }
-        ++idx;
-    }
-
-    m_channelList->setUpdatesEnabled(true);
-}
-
-void MainWindow::onChannelSelected(const QModelIndex &item)
-{
-    if (!item.isValid()) return;
-    const QString url = item.data(Qt::UserRole).toString();
-    for (const Channel &ch : m_allChannels)
-        if (ch.streamUrl == url) { m_currentChannel = ch; break; }
+    m_currentChannel = *ch;
     updateFavoriteButton(m_currentChannel);
     if (m_currentChannel.streamType == StreamType::Live)
         updateEpgPanel(m_currentChannel);
@@ -781,10 +974,64 @@ void MainWindow::onChannelSelected(const QModelIndex &item)
         updateInfoPanel(m_currentChannel);
 }
 
-void MainWindow::onChannelDoubleClicked(const QModelIndex &item)
+void MainWindow::onChannelDoubleClicked(const QModelIndex &proxyIdx)
 {
-    onChannelSelected(item);
+    onChannelSelected(proxyIdx);
+    if (m_currentChannel.streamUrl.isEmpty()) return;
+
+    // Xtream Series items require fetching seasons & episodes first
+    const Source *src = currentSource();
+    if (src && src->sourceType == SourceType::Xtream
+        && m_currentChannel.streamType == StreamType::Series
+        && m_client) {
+        openSeriesPicker(m_currentChannel);
+        return;
+    }
+
     playChannel(m_currentChannel);
+}
+
+void MainWindow::openSeriesPicker(const Channel &seriesCh)
+{
+    if (!m_client) return;
+    statusBar()->showMessage(t(QStringLiteral("series_loading")));
+    m_loadingProgress->setVisible(true);
+    m_loadingProgress->setRange(0, 0);
+
+    m_client->getSeriesInfo(seriesCh.id, [this, seriesCh](SeriesInfo info, QString err) {
+        m_loadingProgress->setVisible(false);
+        statusBar()->clearMessage();
+        if (!err.isEmpty()) {
+            statusBar()->showMessage(t(QStringLiteral("channel_load_error")) + err, 6000);
+            return;
+        }
+        if (info.seasons.isEmpty()) {
+            QMessageBox::information(this, seriesCh.name, t(QStringLiteral("series_no_episodes")));
+            return;
+        }
+        if (info.name.isEmpty())   info.name   = seriesCh.name;
+        if (info.plot.isEmpty())   info.plot   = seriesCh.plot;
+        if (info.genre.isEmpty())  info.genre  = seriesCh.genre;
+        if (info.rating.isEmpty()) info.rating = seriesCh.rating;
+        if (info.year.isEmpty())   info.year   = seriesCh.year;
+
+        SeriesDialog dlg(info, this);
+        if (dlg.exec() == QDialog::Accepted && dlg.hasSelection()) {
+            const SeriesEpisode ep = dlg.selectedEpisode();
+            Channel epCh = seriesCh;
+            epCh.id        = ep.id;
+            epCh.streamUrl = ep.streamUrl;
+            epCh.name      = QStringLiteral("%1 — S%2E%3 %4")
+                .arg(seriesCh.name)
+                .arg(ep.season, 2, 10, QLatin1Char('0'))
+                .arg(ep.episodeNum, 2, 10, QLatin1Char('0'))
+                .arg(ep.title);
+            if (!ep.plot.isEmpty()) epCh.plot = ep.plot;
+            m_currentChannel = epCh;
+            updateInfoPanel(epCh);
+            playChannel(epCh);
+        }
+    });
 }
 
 void MainWindow::playChannel(const Channel &ch)
@@ -794,6 +1041,10 @@ void MainWindow::playChannel(const Channel &ch)
     MpvWidget *mpv = activeMpv();
     if (!mpv) return;
 
+    // Switch away from welcome/empty page when playback starts
+    if (!m_multiViewMode && m_playerStack && m_mpv)
+        m_playerStack->setCurrentWidget(m_mpv);
+
     // Stop any active recording before switching channels
     if (m_isRecording)
         onRecordStop();
@@ -801,28 +1052,15 @@ void MainWindow::playChannel(const Channel &ch)
     m_config.lastChannelId       = ch.id;
     m_config.lastChannelSourceId = ch.sourceId;
 
-    // Apply hw decode option (runtime property, not pre-init option)
-    mpv->setMpvProperty(QStringLiteral("hwdec"), m_config.mpvHwDecode);
-    if (!m_config.mpvExtraArgs.isEmpty()) {
-        const QStringList parts = m_config.mpvExtraArgs.split(QLatin1Char(' '),
-                                                               Qt::SkipEmptyParts);
-        for (const QString &part : parts) {
-            const int eq = part.indexOf(QLatin1Char('='));
-            if (eq > 0) {
-                const QString key = part.left(eq);
-                if (isSafeMpvProperty(key))
-                    mpv->setMpvProperty(key, part.mid(eq + 1));
-            }
-        }
+    applyMpvConfigTo(mpv);
+    mpv->play(ch.streamUrl, ch.httpUserAgent, ch.httpReferrer);
+
+    if (m_multiViewMode && m_multiViewWidget) {
+        const int idx = m_multiViewWidget->activeIndex();
+        m_multiViewChannels[idx] = ch;
+        m_multiViewWidget->setCellTitle(idx, ch.name);
     }
 
-    mpv->play(ch.streamUrl);
-
-    // Track channel in active multiview cell
-    if (m_multiViewMode && m_multiViewWidget)
-        m_multiViewChannels[m_multiViewWidget->activeIndex()] = ch;
-
-    // Apply speed
     if (m_speedCombo)
         onSpeedChanged(m_speedCombo->currentIndex());
 
@@ -832,33 +1070,39 @@ void MainWindow::playChannel(const Channel &ch)
 
 void MainWindow::onSearchTextChanged(const QString &)
 {
-    applySearchFilter();
+    if (m_searchDebounceTimer)
+        m_searchDebounceTimer->start();
+    else
+        applySearchFilter();
 }
 
 void MainWindow::applySearchFilter()
 {
-    m_proxyModel->setFuzzyPattern(m_searchEdit->text().trimmed());
+    if (m_proxyModel && m_searchEdit)
+        m_proxyModel->setFuzzyPattern(m_searchEdit->text());
 }
 
 void MainWindow::onViewModeChanged(int index)
 {
+    m_config.viewMode = qBound(0, index, 1);
+    m_config.save();
+
     if (index == 0) {
-        // List Mode
         m_channelList->setViewMode(QListView::ListMode);
         m_channelList->setResizeMode(QListView::Fixed);
         m_channelList->setWordWrap(false);
         m_channelList->setSpacing(1);
-        m_channelList->setGridSize(QSize()); // reset
-        m_channelList->setIconSize(QSize(24, 24));
+        m_channelList->setGridSize(QSize());
+        m_channelList->setIconSize(QSize(26, 26));
     } else {
-        // Grid Mode
         m_channelList->setViewMode(QListView::IconMode);
         m_channelList->setResizeMode(QListView::Adjust);
         m_channelList->setWordWrap(true);
         m_channelList->setSpacing(4);
-        m_channelList->setGridSize(QSize(130, 150));
-        m_channelList->setIconSize(QSize(110, 80));
+        m_channelList->setGridSize(QSize(132, 136));
+        m_channelList->setIconSize(QSize(96, 62));
     }
+    m_channelList->doItemsLayout();
 }
 
 void MainWindow::checkUpdateSchedules()
@@ -868,23 +1112,15 @@ void MainWindow::checkUpdateSchedules()
 
     for (int i = 0; i < m_config.sources.size(); ++i) {
         Source &src = m_config.sources[i];
-        if (src.autoUpdateIntervalHours <= 0) continue;
+        if (src.autoUpdateIntervalHours <= 0) continue; // Off (Manual)
 
-        const qint64 intervalSecs = src.autoUpdateIntervalHours * 3600;
+        const qint64 intervalSecs = static_cast<qint64>(src.autoUpdateIntervalHours) * 3600;
         if (src.lastUpdated == 0 || (now - src.lastUpdated) >= intervalSecs) {
             src.lastUpdated = now;
             updated = true;
 
-            // Just basic notification. Since caching relies on actual network requests,
-            // we can forcefully clear the cache for this source.
-            CacheKey liveKey{src.id, StreamType::Live, QString{}};
-            CacheKey vodKey{src.id, StreamType::VOD, QString{}};
-            CacheKey seriesKey{src.id, StreamType::Series, QString{}};
-
-            m_categoryCache.remove(liveKey); m_channelCache.remove(liveKey);
-            m_categoryCache.remove(vodKey); m_channelCache.remove(vodKey);
-            m_categoryCache.remove(seriesKey); m_channelCache.remove(seriesKey);
-            m_m3uCache.remove(src.id);
+            // Purge ALL caches for this source including M3U disk cache
+            clearSourceCaches(src.id, true);
 
             if (m_trayIcon && m_trayIcon->isVisible()) {
                 m_trayIcon->showMessage(t(QStringLiteral("playlist_update")),
@@ -892,14 +1128,14 @@ void MainWindow::checkUpdateSchedules()
                                         QSystemTrayIcon::Information, 3000);
             }
 
-            // If it's the current selected source, refresh categories
             if (m_sourceCombo->currentIndex() == i) {
+                refreshEpg();
                 loadCategories(src.id, m_streamType);
+                updateRefreshTooltip();
             }
         }
     }
 
-    if (updated) {
+    if (updated)
         m_config.save();
-    }
 }

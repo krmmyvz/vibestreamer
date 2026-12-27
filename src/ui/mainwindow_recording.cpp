@@ -1,7 +1,8 @@
 #include "mainwindow.h"
-#include "mpvwidget.h"
 #include "icons.h"
 #include "localization.h"
+#include "mpvwidget.h"
+#include "security.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -15,25 +16,14 @@ void MainWindow::onToggleRecord()
     if (!mpv || m_currentChannel.streamUrl.isEmpty()) return;
 
     if (m_isRecording) {
-        // If already recording, clicking record again acts as stop
         onRecordStop();
         return;
     }
 
-    // Start recording — validate path stays within safe locations
-    QString dir = m_config.recordPath;
-    if (dir.isEmpty())
+    // Start recording — strictly validate path lies within the user's home directory
+    QString dir = m_config.recordPath.trimmed();
+    if (dir.isEmpty() || !Security::isPathWithinHome(dir))
         dir = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
-
-    {
-        // Resolve to canonical/absolute path and ensure it's under home directory
-        const QString homePath = QDir::homePath();
-        const QString absDir   = QDir(dir).absolutePath();
-        if (!absDir.startsWith(homePath)) {
-            // Fall back to Movies folder if outside home (e.g. /etc, /tmp)
-            dir = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
-        }
-    }
 
     QDir recordDir(dir);
     if (!recordDir.exists())
@@ -54,15 +44,15 @@ void MainWindow::onToggleRecord()
     const QString fileName = QStringLiteral("Record_%1_%2.ts").arg(safeName, timestamp);
     m_recordFilePath = recordDir.absoluteFilePath(fileName);
 
+    m_recordingMpv = mpv;
     mpv->setMpvProperty(QStringLiteral("stream-record"), m_recordFilePath);
     m_isRecording = true;
     m_recordPaused = false;
 
-    // Update UI: show pause/stop, change record button to active state
     m_recordBtn->setIcon(Icons::record(m_theme.iconError));
     m_recordBtn->setToolTip(t(QStringLiteral("recording_in_progress")));
     m_recordBtn->setStyleSheet(QStringLiteral(
-        "QToolButton { background: %1; border-radius: 4px; }").arg(m_theme.errorAlpha));
+        "QToolButton { background: %1; border-radius: 4px; border: none; padding: 0px; }").arg(m_theme.errorAlpha));
     m_recordPauseBtn->setVisible(true);
     m_recordStopBtn->setVisible(true);
     statusBar()->showMessage(t(QStringLiteral("recording_started")) + m_recordFilePath, 5000);
@@ -70,22 +60,20 @@ void MainWindow::onToggleRecord()
 
 void MainWindow::onRecordPauseResume()
 {
-    MpvWidget *mpv = activeMpv();
+    MpvWidget *mpv = m_recordingMpv ? m_recordingMpv.data() : activeMpv();
     if (!mpv || !m_isRecording) return;
 
     if (!m_recordPaused) {
-        // Pause: stop writing to file but keep the partial recording
         mpv->setMpvProperty(QStringLiteral("stream-record"), QString());
         m_recordPaused = true;
         m_recordPauseBtn->setIcon(Icons::play(m_theme.iconAccent));
         m_recordPauseBtn->setToolTip(t(QStringLiteral("resume_recording")));
         m_recordBtn->setIcon(Icons::record(m_theme.iconRecord));
-        m_recordBtn->setStyleSheet(QString{});
+        m_recordBtn->setStyleSheet(QStringLiteral(
+            "QToolButton { border-radius: 4px; padding: 0px; border: none; background: transparent; }"));
         statusBar()->showMessage(t(QStringLiteral("recording_paused")) + m_recordFilePath, 5000);
     } else {
-        // Resume: start a new segment file
         m_recordSegment++;
-        // Insert segment number before extension
         QString resumed = m_recordFilePath;
         const int dotPos = resumed.lastIndexOf(QLatin1Char('.'));
         if (dotPos > 0)
@@ -99,29 +87,33 @@ void MainWindow::onRecordPauseResume()
         m_recordPauseBtn->setToolTip(t(QStringLiteral("pause_recording")));
         m_recordBtn->setIcon(Icons::record(m_theme.iconError));
         m_recordBtn->setStyleSheet(QStringLiteral(
-            "QToolButton { background: %1; border-radius: 4px; }").arg(m_theme.errorAlpha));
+            "QToolButton { background: %1; border-radius: 4px; border: none; padding: 0px; }").arg(m_theme.errorAlpha));
         statusBar()->showMessage(t(QStringLiteral("recording_resumed")) + resumed, 5000);
     }
 }
 
 void MainWindow::onRecordStop()
 {
-    MpvWidget *mpv = activeMpv();
-    if (!mpv) return;
+    MpvWidget *mpv = m_recordingMpv ? m_recordingMpv.data() : activeMpv();
+    if (mpv)
+        mpv->setMpvProperty(QStringLiteral("stream-record"), QString());
 
-    // Stop recording — finalize file
-    mpv->setMpvProperty(QStringLiteral("stream-record"), QString());
+    m_recordingMpv.clear();
     m_isRecording = false;
     m_recordPaused = false;
 
-    // Reset UI
-    m_recordBtn->setIcon(Icons::record(m_theme.iconRecord));
-    m_recordBtn->setToolTip(t(QStringLiteral("start_recording")));
-    m_recordBtn->setStyleSheet(QString{});
-    m_recordPauseBtn->setVisible(false);
-    m_recordStopBtn->setVisible(false);
+    if (m_recordBtn) {
+        m_recordBtn->setIcon(Icons::record(m_theme.iconRecord));
+        m_recordBtn->setToolTip(t(QStringLiteral("start_recording")));
+        m_recordBtn->setStyleSheet(QStringLiteral(
+            "QToolButton { border-radius: 4px; padding: 0px; border: none; background: transparent; }"
+            "QToolButton:hover { background: %1; }").arg(m_theme.hoverBg));
+    }
+    if (m_recordPauseBtn) m_recordPauseBtn->setVisible(false);
+    if (m_recordStopBtn)  m_recordStopBtn->setVisible(false);
 
-    statusBar()->showMessage(t(QStringLiteral("recording_saved")) + m_recordFilePath, 8000);
+    if (!m_recordFilePath.isEmpty())
+        statusBar()->showMessage(t(QStringLiteral("recording_saved")) + m_recordFilePath, 8000);
     m_recordFilePath.clear();
     m_recordSegment = 0;
 }

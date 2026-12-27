@@ -2,7 +2,6 @@
     "tab_live": "بث مباشر",
     "tab_movies": "أفلام",
     "tab_series": "مسلسلات",
-
     "add_source": "إضافة مصدر",
     "edit_source": "تعديل المصدر",
     "delete_source": "حذف المصدر",
@@ -10,7 +9,6 @@
     "search_channel": "البحث عن قناة...",
     "list": "قائمة",
     "view_mode": "وضع العرض",
-
     "prev_channel": "القناة السابقة (P)",
     "back_10s": "رجوع 10 ثوانٍ",
     "play_pause": "تشغيل / إيقاف",
@@ -26,7 +24,6 @@
     "epg_toggle": "إظهار/إخفاء لوحة EPG",
     "pip": "صورة في صورة",
     "fullscreen": "ملء الشاشة (F11)",
-
     "recording_in_progress": "التسجيل قيد التقدم",
     "start_recording": "بدء التسجيل",
     "resume_recording": "استئناف التسجيل",
@@ -36,14 +33,11 @@
     "recording_paused": "التسجيل متوقف مؤقتاً. الملف: ",
     "recording_resumed": "تم استئناف التسجيل: ",
     "recording_saved": "تم حفظ التسجيل: ",
-
     "favorites": "★ المفضلة",
     "all": "الكل",
-
     "show_hide_interface": "إظهار/إخفاء الواجهة",
     "mute_unmute": "كتم/إلغاء كتم الصوت",
     "exit": "خروج",
-
     "menu_file": "ملف",
     "menu_add_source": "إضافة مصدر…",
     "menu_edit_source": "تعديل المصدر…",
@@ -57,13 +51,10 @@
     "menu_help": "مساعدة",
     "menu_shortcuts": "اختصارات لوحة المفاتيح",
     "menu_about": "حول",
-
-    "shortcuts_body": "Space        تشغيل / إيقاف\nF11          ملء الشاشة\nEscape       الخروج من ملء الشاشة\nM            كتم / إلغاء كتم الصوت\n←  →         رجوع / تقديم 10 ثوانٍ\n↑  ↓         مستوى الصوت +5 / -5\nF            تبديل المفضلة\nN            القناة التالية\nP            القناة السابقة\nI            معلومات الوسائط\nA            اختيار مسار صوتي\nS            اختيار ترجمة",
-
+    "shortcuts_body": "Space        تشغيل / إيقاف\nF11          ملء الشاشة\nEscape       الخروج من ملء الشاشة\nM            كتم / إلغاء كتم الصوت\n←  →         رجوع / تقديم 10 ثوانٍ\n↑  ↓         مستوى الصوت +5 / -5\nF            تبديل المفضلة\nN            القناة التالية\nP            القناة السابقة\nI            معلومات الوسائط\nA            اختيار مسار صوتي\nS            اختيار ترجمة\nF5           تحديث القائمة",
     "epg_load_error": "خطأ في تحميل EPG: ",
     "no_epg_data": "لا توجد بيانات EPG",
     "next_prefix": "التالي: ",
-
     "loading_categories": "جارٍ تحميل الفئات…",
     "category_load_error": "خطأ في تحميل الفئة: ",
     "loading_m3u": "جارٍ تحميل M3U… (قد يستغرق بضع دقائق)",
@@ -73,15 +64,12 @@
     "channel_load_error": "خطأ في تحميل القناة: ",
     "loading_channels": "جارٍ تحميل القنوات…",
     "playback_error": "خطأ في التشغيل: ",
-
     "critical_error": "خطأ حرج",
     "player_init_error": "تعذر تشغيل مشغل الفيديو:\n%1\n\nيرجى التحقق من برامج تشغيل الرسومات.",
     "player_load_failed": "فشل تحميل المشغل\n(خطأ في برنامج تشغيل الرسومات)",
-
     "delete_title": "حذف",
     "delete_confirm": "هل تريد حذف هذا المصدر؟",
     "language_updated": "تم تحديث اللغة فوراً.",
-
     "track_n": "مسار %1",
     "no_audio_tracks": "لم يتم العثور على مسارات صوتية",
     "subtitle_off": "إيقاف",
@@ -90,14 +78,11 @@
     "channel_info": "القناة: %1\n",
     "tracks_header": "── المسارات ──\n",
     "media_info_title": "معلومات الوسائط",
-
     "send_to_multiview": "إرسال إلى العرض المتعدد...",
     "screen_n": "شاشة %1",
     "back": "← رجوع",
-
     "playlist_update": "تحديث قائمة التشغيل",
     "source_refreshing": " جارٍ تحديث بيانات المصدر...",
-
     "pref_title": "التفضيلات",
     "pref_player": "المشغل",
     "pref_language": "اللغة:",
@@ -117,7 +102,6 @@
     "pref_general": "عام",
     "pref_shortcuts": "الاختصارات",
     "pref_select_record_folder": "اختيار مجلد التسجيل",
-
     "sc_play_pause": "تشغيل / إيقاف",
     "sc_fullscreen": "ملء الشاشة",
     "sc_mute": "كتم / إلغاء كتم الصوت",
@@ -129,7 +113,6 @@
     "sc_audio": "اختيار مسار صوتي",
     "sc_subs": "اختيار ترجمة",
     "sc_favorite": "تبديل المفضلة",
-
     "src_edit_title": "تعديل المصدر",
     "src_add_title": "إضافة مصدر",
     "src_name": "الاسم:",
@@ -156,6 +139,41 @@
     "src_connected": "تم الاتصال بنجاح!",
     "src_error": "خطأ",
     "src_connection_error": "خطأ في الاتصال: ",
-
-    "volume_status": "مستوى الصوت: %1%"
+    "volume_status": "مستوى الصوت: %1%",
+    "categories": "الفئات",
+    "grid": "شبكة",
+    "live_badge": "مباشر",
+    "buffering": "جارٍ التحميل المؤقت…",
+    "ok": "موافق",
+    "cancel": "إلغاء",
+    "refresh_playlist": "تحديث القائمة",
+    "menu_refresh_playlist": "تحديث القائمة\tF5",
+    "sc_refresh_playlist": "تحديث القائمة",
+    "refreshing_playlist": "جارٍ تحديث «%1»…",
+    "playlist_refreshed": "تم تحديث «%1» بنجاح.",
+    "playlist_refresh_failed": "فشل التحديث: ",
+    "last_updated_label": "آخر تحديث:",
+    "never_updated": "أبداً",
+    "sort_provider": "افتراضي",
+    "sort_categories_tooltip": "فرز المجموعات (ترتيب المزوّد → A–Z → Z–A)",
+    "sort_channels_tooltip": "فرز القنوات (ترتيب المزوّد → A–Z → Z–A)",
+    "src_update_168h": "كل 7 أيام (أسبوعياً)",
+    "src_update_hint": "عند اختيار يدوي، يبقى التخزين المؤقت لقائمة M3U محفوظاً حتى تقوم بالتحديث يدوياً (F5). يتم التحقق من التحديثات التلقائية عند التشغيل وكل 10 دقائق.",
+    "src_name_required": "يرجى إدخال اسم المصدر.",
+    "src_invalid_url": "يجب أن يبدأ رابط الخادم بـ http:// أو https://.",
+    "src_m3u_required": "يرجى إدخال رابط M3U أو اختيار ملف محلي.",
+    "src_invalid_m3u": "يجب أن يكون M3U رابط http(s) صالحاً أو ملفاً محلياً موجوداً.",
+    "src_invalid_epg_url": "يجب أن يبدأ رابط EPG بـ http:// أو https://.",
+    "pref_pick_color": "اختر لون التمييز",
+    "empty_welcome_title": "مرحباً بك في Vibestreamer",
+    "empty_welcome_subtitle": "أضف حساب Xtream Codes أو قائمة M3U لبدء المشاهدة.",
+    "empty_select_channel_title": "جاهز للمشاهدة",
+    "empty_select_channel_subtitle": "انقر نقراً مزدوجاً على أي قناة أو فيلم أو مسلسل من الشريط الجانبي لبدء التشغيل.",
+    "series_episodes_title": "الحلقات",
+    "series_season": "الموسم:",
+    "series_season_n": "الموسم %1",
+    "series_episode_n": "الحلقة %1",
+    "series_play_episode": "تشغيل الحلقة",
+    "series_loading": "جارٍ تحميل الحلقات…",
+    "series_no_episodes": "لم يتم العثور على حلقات لهذا المسلسل."
 }

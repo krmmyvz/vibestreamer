@@ -2,7 +2,6 @@
     "tab_live": "Direct",
     "tab_movies": "Films",
     "tab_series": "Séries",
-
     "add_source": "Ajouter une source",
     "edit_source": "Modifier la source",
     "delete_source": "Supprimer la source",
@@ -10,7 +9,6 @@
     "search_channel": "Rechercher une chaîne...",
     "list": "Liste",
     "view_mode": "Mode d'affichage",
-
     "prev_channel": "Chaîne précédente (P)",
     "back_10s": "Reculer 10s",
     "play_pause": "Lecture / Pause",
@@ -26,7 +24,6 @@
     "epg_toggle": "Afficher/masquer le panneau EPG",
     "pip": "Image dans l'image",
     "fullscreen": "Plein écran (F11)",
-
     "recording_in_progress": "Enregistrement en cours",
     "start_recording": "Démarrer l'enregistrement",
     "resume_recording": "Reprendre l'enregistrement",
@@ -36,14 +33,11 @@
     "recording_paused": "Enregistrement en pause. Fichier : ",
     "recording_resumed": "Enregistrement repris : ",
     "recording_saved": "Enregistrement sauvegardé : ",
-
     "favorites": "★ Favoris",
     "all": "Tous",
-
     "show_hide_interface": "Afficher/Masquer l'interface",
     "mute_unmute": "Muet/Son",
     "exit": "Quitter",
-
     "menu_file": "Fichier",
     "menu_add_source": "Ajouter une source…",
     "menu_edit_source": "Modifier la source…",
@@ -57,13 +51,10 @@
     "menu_help": "Aide",
     "menu_shortcuts": "Raccourcis clavier",
     "menu_about": "À propos",
-
-    "shortcuts_body": "Space        Lecture / Pause\nF11          Plein écran\nEscape       Quitter plein écran\nM            Muet / Son\n←  →         Reculer / Avancer 10s\n↑  ↓         Volume +5 / -5\nF            Basculer favori\nN            Chaîne suivante\nP            Chaîne précédente\nI            Infos média\nA            Sélectionner piste audio\nS            Sélectionner sous-titres",
-
+    "shortcuts_body": "Space        Lecture / Pause\nF11          Plein écran\nEscape       Quitter plein écran\nM            Muet / Son\n←  →         Reculer / Avancer 10s\n↑  ↓         Volume +5 / -5\nF            Basculer favori\nN            Chaîne suivante\nP            Chaîne précédente\nI            Infos média\nA            Sélectionner piste audio\nS            Sélectionner sous-titres\nF5           Actualiser la playlist",
     "epg_load_error": "Erreur chargement EPG : ",
     "no_epg_data": "Aucune donnée EPG",
     "next_prefix": "Suivant : ",
-
     "loading_categories": "Chargement des catégories…",
     "category_load_error": "Erreur chargement catégorie : ",
     "loading_m3u": "Chargement M3U… (Cela peut prendre quelques minutes)",
@@ -73,15 +64,12 @@
     "channel_load_error": "Erreur chargement chaîne : ",
     "loading_channels": "Chargement des chaînes…",
     "playback_error": "Erreur de lecture : ",
-
     "critical_error": "Erreur critique",
     "player_init_error": "Impossible d'initialiser le lecteur vidéo :\n%1\n\nVeuillez vérifier vos pilotes graphiques.",
     "player_load_failed": "Échec du chargement du lecteur\n(Erreur de pilote graphique)",
-
     "delete_title": "Supprimer",
     "delete_confirm": "Voulez-vous supprimer cette source ?",
     "language_updated": "Langue mise à jour instantanément.",
-
     "track_n": "Piste %1",
     "no_audio_tracks": "Aucune piste audio trouvée",
     "subtitle_off": "Désactivé",
@@ -90,14 +78,11 @@
     "channel_info": "Chaîne : %1\n",
     "tracks_header": "── Pistes ──\n",
     "media_info_title": "Infos média",
-
     "send_to_multiview": "Envoyer vers Multi-Vue...",
     "screen_n": "Écran %1",
     "back": "← Retour",
-
     "playlist_update": "Mise à jour playlist",
     "source_refreshing": " données source en cours d'actualisation...",
-
     "pref_title": "Préférences",
     "pref_player": "Lecteur",
     "pref_language": "Langue :",
@@ -117,7 +102,6 @@
     "pref_general": "Général",
     "pref_shortcuts": "Raccourcis",
     "pref_select_record_folder": "Sélectionner le dossier d'enregistrement",
-
     "sc_play_pause": "Lecture / Pause",
     "sc_fullscreen": "Plein écran",
     "sc_mute": "Muet / Son",
@@ -129,7 +113,6 @@
     "sc_audio": "Sélectionner piste audio",
     "sc_subs": "Sélectionner sous-titres",
     "sc_favorite": "Basculer favori",
-
     "src_edit_title": "Modifier la source",
     "src_add_title": "Ajouter une source",
     "src_name": "Nom :",
@@ -156,6 +139,41 @@
     "src_connected": "Connexion réussie !",
     "src_error": "Erreur",
     "src_connection_error": "Erreur de connexion : ",
-
-    "volume_status": "Volume : %1%"
+    "volume_status": "Volume : %1%",
+    "categories": "Catégories",
+    "grid": "Grille",
+    "live_badge": "EN DIRECT",
+    "buffering": "Mise en mémoire tampon…",
+    "ok": "OK",
+    "cancel": "Annuler",
+    "refresh_playlist": "Actualiser la playlist",
+    "menu_refresh_playlist": "Actualiser la playlist\tF5",
+    "sc_refresh_playlist": "Actualiser la playlist",
+    "refreshing_playlist": "Actualisation de « %1 »…",
+    "playlist_refreshed": "« %1 » actualisée avec succès.",
+    "playlist_refresh_failed": "Échec de l'actualisation : ",
+    "last_updated_label": "Dernière mise à jour :",
+    "never_updated": "Jamais",
+    "sort_provider": "Par défaut",
+    "sort_categories_tooltip": "Trier les catégories (Ordre du fournisseur → A–Z → Z–A)",
+    "sort_channels_tooltip": "Trier les chaînes (Ordre du fournisseur → A–Z → Z–A)",
+    "src_update_168h": "Tous les 7 jours (Hebdomadaire)",
+    "src_update_hint": "En mode Manuel, le cache M3U est conservé jusqu'à une actualisation manuelle (F5). Les intervalles programmés vérifient au démarrage et toutes les 10 minutes.",
+    "src_name_required": "Veuillez saisir un nom de source.",
+    "src_invalid_url": "L'URL du serveur doit commencer par http:// ou https://.",
+    "src_m3u_required": "Veuillez saisir une URL M3U ou choisir un fichier local.",
+    "src_invalid_m3u": "Le champ M3U doit être une URL http(s) valide ou un fichier local existant.",
+    "src_invalid_epg_url": "L'URL EPG doit commencer par http:// ou https://.",
+    "pref_pick_color": "Choisir la couleur d'accent",
+    "empty_welcome_title": "Bienvenue dans Vibestreamer",
+    "empty_welcome_subtitle": "Ajoutez un compte Xtream Codes ou une playlist M3U pour commencer.",
+    "empty_select_channel_title": "Prêt à regarder",
+    "empty_select_channel_subtitle": "Double-cliquez sur une chaîne, un film ou une série dans le panneau latéral.",
+    "series_episodes_title": "Épisodes",
+    "series_season": "Saison :",
+    "series_season_n": "Saison %1",
+    "series_episode_n": "Épisode %1",
+    "series_play_episode": "Lire l'épisode",
+    "series_loading": "Chargement des épisodes…",
+    "series_no_episodes": "Aucun épisode trouvé pour cette série."
 }

@@ -19,8 +19,10 @@
 
 ## Features
 
-- **Xtream Codes API** — Live TV, VOD, and Series with category browsing
-- **M3U / M3U8 Playlist** — Local or remote playlists, background parsing
+- **Xtream Codes API** — Live TV, VOD, and Series (with season & episode picker) with category browsing
+- **M3U / M3U8 Playlist** — Local files or remote HTTP(S) playlists, background parsing, `#EXTGRP:` and `#EXTVLCOPT:` support
+- **Independent Sorting** — Sort channel groups and channels independently (**Provider order**, **A–Z**, or **Z–A**), locale-aware (`QCollator`) with leading numeric/emoji prefix cleanup, remembered per source across Live, Movies, and Series
+- **Manual & Auto Playlist Refresh** — On-demand refresh button, File menu entry, and rebindable shortcut (`F5`) for the active source (clears playlist cache + reloads EPG with last-updated timestamp); optional per-source auto-update interval (hourly to weekly, or Manual)
 - **EPG (Electronic Program Guide)** — XMLTV-based, real-time program info overlay with progress bar
 - **libmpv Playback** — Hardware-accelerated decoding via OpenGL render context
 - **Picture-in-Picture** — Floating, draggable/resizable mini-player overlay
@@ -121,7 +123,16 @@ All shortcuts are rebindable in Settings → Shortcuts.
 | `A` | Select audio track |
 | `S` | Select subtitle |
 | `I` | Show media info |
+| `F5` | Refresh active playlist & EPG |
 | `Esc` | Exit fullscreen / PiP |
+
+### Playlist Caching & Auto-Update Behavior
+
+Each source has an **Auto-Update** interval (`Off (Manual)`, `1h`, `4h`, `12h`, `24h`, `7d`):
+
+- **Off (Manual):** Cached M3U playlists are loaded instantly from disk on startup and stay cached until you manually refresh the active source via the **Refresh** button (next to the source selector), **File → Refresh Playlist**, or `F5`. Other sources are untouched.
+- **Timed intervals (1h–7d):** Checked shortly after startup and every 10 minutes while running. When the interval has elapsed since a source's last update, its RAM & disk caches are cleared and reloaded automatically.
+- **Last Updated:** Displayed per source in **Edit Source** and in the Refresh button tooltip.
 
 ---
 
@@ -159,28 +170,34 @@ vibestreamer/
 └── src/
     ├── main.cpp                    — Entry point, app metadata
     ├── core/
-    │   ├── models.h                — Data models (Source, Category, Channel, EpgProgram)
-    │   └── config.h/cpp            — JSON config persistence (~/.config/Vibestreamer/)
+    │   ├── models.h                — Data models (Source, Category, Channel, SeriesInfo, EpgProgram)
+    │   ├── security.h              — Shared URL/path/MPV property validators & credential masking
+    │   ├── sorting.h               — Locale-aware QCollator sorting for categories & channels
+    │   ├── sleepinhibitor.h/cpp    — Cross-platform sleep & screen-lock inhibition
+    │   └── config.h/cpp            — Atomic JSON config persistence (~/.config/Vibestreamer/)
     ├── network/
-    │   ├── xtreamclient.h/cpp      — Async Xtream Codes API client (QUrlQuery-safe)
-    │   └── imagecache.h/cpp        — Async logo cache with persistent disk storage
+    │   ├── xtreamclient.h/cpp      — Async Xtream Codes API client (Live, VOD, Series info)
+    │   └── imagecache.h/cpp        — Async lazy logo cache with bounded disk & negative cache
     ├── parser/
     │   ├── m3uparser.h/cpp         — M3U/M3U8 playlist parser (background thread)
-    │   └── epgmanager.h/cpp        — XMLTV EPG parser with background merge/sort
+    │   └── epgmanager.h/cpp        — XMLTV EPG parser with gzip guard & background merge/sort
     ├── media/
     │   └── mpvwidget.h/cpp         — libmpv QOpenGLWidget renderer
     ├── i18n/
-    │   └── localization.h          — I18n singleton, JSON-driven translations
+    │   └── localization.h          — I18n singleton, JSON-driven translations (incl. RTL)
     └── ui/
+        ├── models/
+        │   └── channellistmodel.h  — Virtual QAbstractListModel with lazy logos & on-demand EPG
         ├── styles/
         │   ├── theme.h             — Design token system (dark/light palettes + QSS)
         │   └── icons.h             — SVG icon factory with dynamic tinting
         ├── dialogs/
-        │   ├── sourcedialog.h/cpp  — Add / edit source dialog
-        │   ├── settingsdialog.h/cpp — Preferences dialog (shortcuts tab)
-        │   └── multiviewdialog.h/cpp — Standalone 2×2 multi-view dialog
+        │   ├── sourcedialog.h/cpp  — Add / edit source dialog (validation + last-updated)
+        │   ├── settingsdialog.h/cpp — Preferences dialog (color picker + live shortcuts)
+        │   └── seriesdialog.h/cpp  — Xtream Series season & episode selector
         ├── widgets/
-        │   └── multiviewwidget.h/cpp — Inline 2×2 split-screen widget
+        │   ├── channeldelegate.h   — List & Grid delegate with EPG progress bars
+        │   └── multiviewwidget.h/cpp — Inline 2×2 split-screen widget with cell headers
         ├── mainwindow.h
         ├── mainwindow.cpp              — Constructor, core helpers, event handlers
         ├── mainwindow_setup.cpp        — UI construction (sidebar, player, control bar, tray)

@@ -1,12 +1,13 @@
 #pragma once
 #include "config.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
-#include <QLineEdit>
-#include <QCheckBox>
 #include <QKeySequenceEdit>
+#include <QLineEdit>
 #include <QMap>
+#include <QPushButton>
 
 class SettingsDialog : public QDialog {
     Q_OBJECT
@@ -16,18 +17,22 @@ public:
 
 private slots:
     void onBrowseRecordPath();
+    void onPickAccentColor();
 
 private:
-    QComboBox  *m_languageCombo;
-    QComboBox  *m_hwDecodeCombo;
-    QLineEdit  *m_extraArgsEdit;
-    QLineEdit  *m_recordPathEdit;
-    QCheckBox  *m_minimizeTrayCheck;
-    QCheckBox  *m_statePersistenceCheck;
+    void updateColorSwatch(const QString &hex);
+
+    QComboBox  *m_languageCombo = nullptr;
+    QComboBox  *m_hwDecodeCombo = nullptr;
+    QLineEdit  *m_extraArgsEdit = nullptr;
+    QLineEdit  *m_recordPathEdit = nullptr;
+    QCheckBox  *m_minimizeTrayCheck = nullptr;
+    QCheckBox  *m_statePersistenceCheck = nullptr;
 
     // Theme
-    QComboBox  *m_themeModeCombo;
-    QLineEdit  *m_accentColorEdit;
+    QComboBox   *m_themeModeCombo = nullptr;
+    QLineEdit   *m_accentColorEdit = nullptr;
+    QPushButton *m_accentSwatchBtn = nullptr;
 
     // Shortcuts
     QMap<QString, QKeySequenceEdit*> m_shortcutEdits;

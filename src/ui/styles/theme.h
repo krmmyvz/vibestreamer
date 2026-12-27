@@ -4,7 +4,7 @@
 #include "config.h"
 
 // ─── Design Token System ────────────────────────────────────────────────────
-// All semantic colors live here. No hardcoded hex values outside this file.
+// All semantic colors live here.
 
 struct ThemeColors {
     // ── Surface ──
@@ -22,7 +22,7 @@ struct ThemeColors {
     // ── Text ──
     QString textPrimary;       // Main body text
     QString textSecondary;     // Muted / secondary text
-    QString textDimmed;        // Very dimmed text (section headers)
+    QString textDimmed;        // Section header text (accessible contrast in both themes)
     QString textOnAccent;      // Text on accent-colored backgrounds
 
     // ── Accent ──
@@ -45,9 +45,10 @@ struct ThemeColors {
     QString hoverBg;           // Hover background
     QString pressedBg;         // Pressed background (uses accent alpha)
 
-    // ── Scrollbar ──
+    // ── Scrollbar / Slider ──
     QString scrollBg;
     QString scrollHover;
+    QString sliderGroove;
 
     // ── Status Bar ──
     QString statusBarBg;
@@ -68,128 +69,130 @@ struct ThemeColors {
 
 class Theme {
 public:
-    // Helper: convert a hex color to rgba() string with given alpha (0.0–1.0)
     static QString toRgba(const QString &hex, double alpha)
     {
-        const QColor c(hex);
+        QColor c(hex);
+        if (!c.isValid())
+            c = QColor(QStringLiteral("#BB86FC"));
         return QStringLiteral("rgba(%1,%2,%3,%4)")
             .arg(c.red()).arg(c.green()).arg(c.blue())
             .arg(alpha, 0, 'f', 2);
     }
 
-    // Build the full token palette from config
     static ThemeColors colors(const Config &config)
     {
         const bool isLight = (config.themeMode == 1);
-        const QString accent = config.accentColor.isEmpty()
-            ? QStringLiteral("#BB86FC") : config.accentColor;
+        const QColor accentCheck(config.accentColor);
+        const QString accent = accentCheck.isValid()
+            ? accentCheck.name().toUpper()
+            : QStringLiteral("#BB86FC");
 
         ThemeColors t;
-
-        // ── Accent-derived (shared by both themes) ──
-        t.accent          = accent;
-        t.iconAccent      = QColor(accent);
-        t.iconFavActive   = QColor(accent);
+        t.accent        = accent;
+        t.iconAccent    = QColor(accent);
+        t.iconFavActive = QColor(accent);
 
         if (isLight) {
-            // ── Light Theme ──
-            t.bgWindow        = QStringLiteral("#F5F5F5");
-            t.bgPanel         = QStringLiteral("#FFFFFF");
-            t.bgSurface       = QStringLiteral("rgba(245,245,245,0.95)");
-            t.bgSurfaceAlpha  = QStringLiteral("rgba(0,0,0,0.45)");
-            t.bgInput         = QStringLiteral("#FFFFFF");
+            t.bgWindow         = QStringLiteral("#F5F5F7");
+            t.bgPanel          = QStringLiteral("#FFFFFF");
+            t.bgSurface        = QStringLiteral("rgba(245,245,247,0.96)");
+            t.bgSurfaceAlpha   = QStringLiteral("rgba(20,20,28,0.72)");
+            t.bgInput          = QStringLiteral("#FFFFFF");
 
-            t.sidebarGradStart = QStringLiteral("#F0F0F4");
-            t.sidebarGradEnd   = QStringLiteral("#E8E8EE");
-            t.sidebarBorder    = QStringLiteral("rgba(0,0,0,0.08)");
+            t.sidebarGradStart = QStringLiteral("#F0F0F5");
+            t.sidebarGradEnd   = QStringLiteral("#E7E7EE");
+            t.sidebarBorder    = QStringLiteral("rgba(0,0,0,0.10)");
 
-            t.textPrimary     = QStringLiteral("#111111");
-            t.textSecondary   = QStringLiteral("#666666");
-            t.textDimmed      = QStringLiteral("rgba(0,0,0,0.35)");
-            t.textOnAccent    = QStringLiteral("#FFFFFF");
+            t.textPrimary      = QStringLiteral("#14141A");
+            t.textSecondary    = QStringLiteral("#555566");
+            t.textDimmed       = QStringLiteral("#5C5C70");
+            t.textOnAccent     = QStringLiteral("#FFFFFF");
 
-            t.accentAlpha     = toRgba(accent, 0.30);
-            t.accentSelectedBg = toRgba(accent, 0.18);
+            t.accentAlpha      = toRgba(accent, 0.28);
+            t.accentSelectedBg = toRgba(accent, 0.16);
 
-            t.success         = QStringLiteral("#03DAC6");
-            t.error           = QStringLiteral("#D32F2F");
-            t.errorAlpha      = QStringLiteral("rgba(211,47,47,0.12)");
-            t.warning         = QStringLiteral("#F9A825");
+            t.success          = QStringLiteral("#00897B");
+            t.error            = QStringLiteral("#D32F2F");
+            t.errorAlpha       = QStringLiteral("rgba(211,47,47,0.12)");
+            t.warning          = QStringLiteral("#E68900");
 
-            t.border          = QStringLiteral("#DDDDDD");
-            t.borderSubtle    = QStringLiteral("rgba(0,0,0,0.06)");
-            t.separator       = QStringLiteral("rgba(0,0,0,0.1)");
+            t.border           = QStringLiteral("#D4D4DC");
+            t.borderSubtle     = QStringLiteral("rgba(0,0,0,0.08)");
+            t.separator        = QStringLiteral("rgba(0,0,0,0.12)");
 
-            t.hoverBg         = QStringLiteral("rgba(0,0,0,0.06)");
-            t.pressedBg       = toRgba(accent, 0.20);
+            t.hoverBg          = QStringLiteral("rgba(0,0,0,0.06)");
+            t.pressedBg        = toRgba(accent, 0.20);
 
-            t.scrollBg        = QStringLiteral("#E0E0E0");
-            t.scrollHover     = QStringLiteral("#CCCCCC");
+            t.scrollBg         = QStringLiteral("#CFCFD8");
+            t.scrollHover      = QStringLiteral("#B4B4C2");
+            t.sliderGroove     = QStringLiteral("#D0D0DC");
 
-            t.statusBarBg     = QStringLiteral("#EEEEEE");
+            t.statusBarBg      = QStringLiteral("#ECECF0");
 
-            t.epgProgressBg   = QStringLiteral("#E0E0E0");
-            t.epgProgressChunk = QStringLiteral("#6366f1");
+            t.epgProgressBg    = QStringLiteral("#DCDCE4");
+            t.epgProgressChunk = accent;
 
-            t.iconDefault     = QColor(80, 80, 100);
-            t.iconMuted       = QColor(120, 120, 140);
-            t.iconSuccess     = QColor(0, 180, 160);
-            t.iconError       = QColor(211, 47, 47);
-            t.iconRecord      = QColor(211, 47, 47);
+            t.iconDefault      = QColor(72, 72, 92);
+            t.iconMuted        = QColor(108, 108, 128);
+            t.iconSuccess      = QColor(0, 150, 136);
+            t.iconError        = QColor(211, 47, 47);
+            t.iconRecord       = QColor(211, 47, 47);
         } else {
-            // ── Dark Theme ──
-            t.bgWindow        = QStringLiteral("#121218");
-            t.bgPanel         = QStringLiteral("#1E1E24");
-            t.bgSurface       = QStringLiteral("rgba(18,18,24,0.95)");
-            t.bgSurfaceAlpha  = QStringLiteral("rgba(0,0,0,0.55)");
-            t.bgInput         = QStringLiteral("rgba(255,255,255,0.05)");
+            t.bgWindow         = QStringLiteral("#121218");
+            t.bgPanel          = QStringLiteral("#1E1E26");
+            t.bgSurface        = QStringLiteral("rgba(18,18,24,0.96)");
+            t.bgSurfaceAlpha   = QStringLiteral("rgba(0,0,0,0.68)");
+            t.bgInput          = QStringLiteral("rgba(255,255,255,0.06)");
 
-            t.sidebarGradStart = QStringLiteral("#16161e");
+            t.sidebarGradStart = QStringLiteral("#16161F");
             t.sidebarGradEnd   = QStringLiteral("#101018");
-            t.sidebarBorder    = QStringLiteral("rgba(255,255,255,0.04)");
+            t.sidebarBorder    = QStringLiteral("rgba(255,255,255,0.06)");
 
-            t.textPrimary     = QStringLiteral("#E0E0E0");
-            t.textSecondary   = QStringLiteral("#8888AA");
-            t.textDimmed      = QStringLiteral("rgba(255,255,255,0.35)");
-            t.textOnAccent    = QStringLiteral("#121218");
+            t.textPrimary      = QStringLiteral("#E6E6EE");
+            t.textSecondary    = QStringLiteral("#9494B0");
+            t.textDimmed       = QStringLiteral("#8484A0");
+            t.textOnAccent     = QStringLiteral("#121218");
 
-            t.accentAlpha     = toRgba(accent, 0.30);
-            t.accentSelectedBg = toRgba(accent, 0.15);
+            t.accentAlpha      = toRgba(accent, 0.30);
+            t.accentSelectedBg = toRgba(accent, 0.16);
 
-            t.success         = QStringLiteral("#03DAC6");
-            t.error           = QStringLiteral("#ff5555");
-            t.errorAlpha      = QStringLiteral("rgba(255,68,68,0.15)");
-            t.warning         = QStringLiteral("#FFD700");
+            t.success          = QStringLiteral("#03DAC6");
+            t.error            = QStringLiteral("#FF5555");
+            t.errorAlpha       = QStringLiteral("rgba(255,68,68,0.16)");
+            t.warning          = QStringLiteral("#FFD700");
 
-            t.border          = QStringLiteral("rgba(255,255,255,0.05)");
-            t.borderSubtle    = QStringLiteral("rgba(255,255,255,0.06)");
-            t.separator       = QStringLiteral("rgba(255,255,255,0.1)");
+            t.border           = QStringLiteral("rgba(255,255,255,0.09)");
+            t.borderSubtle     = QStringLiteral("rgba(255,255,255,0.07)");
+            t.separator        = QStringLiteral("rgba(255,255,255,0.12)");
 
-            t.hoverBg         = QStringLiteral("rgba(255,255,255,0.1)");
-            t.pressedBg       = toRgba(accent, 0.30);
+            t.hoverBg          = QStringLiteral("rgba(255,255,255,0.10)");
+            t.pressedBg        = toRgba(accent, 0.30);
 
-            t.scrollBg        = QStringLiteral("#333340");
-            t.scrollHover     = QStringLiteral("#555566");
+            t.scrollBg         = QStringLiteral("#333344");
+            t.scrollHover      = QStringLiteral("#55556B");
+            t.sliderGroove     = QStringLiteral("#2D2D3D");
 
-            t.statusBarBg     = QStringLiteral("#121212");
+            t.statusBarBg      = QStringLiteral("#111116");
 
-            t.epgProgressBg   = QStringLiteral("#2a2a35");
-            t.epgProgressChunk = QStringLiteral("#6366f1");
+            t.epgProgressBg    = QStringLiteral("#2A2A38");
+            t.epgProgressChunk = accent;
 
-            t.iconDefault     = QColor(200, 200, 210);
-            t.iconMuted       = QColor(150, 150, 170);
-            t.iconSuccess     = QColor(3, 218, 198);
-            t.iconError       = QColor(255, 85, 85);
-            t.iconRecord      = QColor(220, 50, 50);
+            t.iconDefault      = QColor(206, 206, 218);
+            t.iconMuted        = QColor(156, 156, 178);
+            t.iconSuccess      = QColor(3, 218, 198);
+            t.iconError        = QColor(255, 85, 85);
+            t.iconRecord       = QColor(230, 62, 62);
         }
 
         return t;
     }
 
-    // Generate QSS stylesheet from tokens
     static QString style(const Config &config)
     {
         const ThemeColors t = colors(config);
+        const QString chevron = (config.themeMode == 1)
+            ? QStringLiteral(":/assets/chevron_down_light.svg")
+            : QStringLiteral(":/assets/chevron_down_dark.svg");
 
         return QStringLiteral(R"(
             QMainWindow, QDialog {
@@ -220,13 +223,13 @@ public:
             /* ─── Scrollbars ─── */
             QScrollBar:vertical {
                 border: none;
-                background: %1;
-                width: 10px;
+                background: transparent;
+                width: 9px;
                 margin: 0px;
             }
             QScrollBar::handle:vertical {
                 background: %9;
-                min-height: 20px;
+                min-height: 24px;
                 border-radius: 4px;
                 margin: 2px;
             }
@@ -236,13 +239,13 @@ public:
 
             QScrollBar:horizontal {
                 border: none;
-                background: %1;
-                height: 10px;
+                background: transparent;
+                height: 9px;
                 margin: 0px;
             }
             QScrollBar::handle:horizontal {
                 background: %9;
-                min-width: 20px;
+                min-width: 24px;
                 border-radius: 4px;
                 margin: 2px;
             }
@@ -250,25 +253,58 @@ public:
             QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0px; }
             QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: none; }
 
+            /* ─── Sliders ─── */
+            QSlider::groove:horizontal {
+                border: none;
+                height: 4px;
+                background: %12;
+                border-radius: 2px;
+            }
+            QSlider::sub-page:horizontal {
+                background: %3;
+                border-radius: 2px;
+            }
+            QSlider::add-page:horizontal {
+                background: %12;
+                border-radius: 2px;
+            }
+            QSlider::handle:horizontal {
+                background: %3;
+                border: none;
+                width: 12px;
+                height: 12px;
+                margin: -4px 0;
+                border-radius: 6px;
+            }
+            QSlider::handle:horizontal:hover {
+                width: 14px;
+                height: 14px;
+                margin: -5px 0;
+                border-radius: 7px;
+            }
+            QSlider::handle:horizontal:disabled {
+                background: %9;
+            }
+
             /* ─── Lists ─── */
-            QListView {
+            QListView, QListWidget {
                 background-color: transparent;
                 border: none;
                 outline: none;
                 padding: 4px;
             }
-            QListView::item {
+            QListView::item, QListWidget::item {
                 border-radius: 6px;
-                padding: 8px 12px;
+                padding: 7px 10px;
                 margin-bottom: 2px;
             }
-            QListView::item:hover {
+            QListView::item:hover, QListWidget::item:hover {
                 background-color: %7;
             }
-            QListView::item:selected {
+            QListView::item:selected, QListWidget::item:selected {
                 background-color: %8;
                 color: %2;
-                font-weight: bold;
+                font-weight: 600;
                 border-left: 3px solid %3;
             }
 
@@ -280,7 +316,7 @@ public:
             QTabBar::tab {
                 background: transparent;
                 color: %4;
-                padding: 8px 16px;
+                padding: 8px 14px;
                 border-bottom: 2px solid transparent;
                 font-weight: 600;
             }
@@ -293,14 +329,14 @@ public:
             }
 
             /* ─── Inputs ─── */
-            QLineEdit {
+            QLineEdit, QKeySequenceEdit {
                 background-color: %6;
                 border: 1px solid %5;
                 border-radius: 6px;
-                padding: 8px 12px;
+                padding: 6px 10px;
                 color: %2;
             }
-            QLineEdit:focus {
+            QLineEdit:focus, QKeySequenceEdit:focus {
                 border: 1px solid %3;
             }
 
@@ -318,7 +354,7 @@ public:
             }
             QMenu::item:selected {
                 background-color: %3;
-                color: %1;
+                color: %14;
             }
 
             /* ─── Sidebar ─── */
@@ -327,23 +363,27 @@ public:
                 border-right: 1px solid %5;
             }
 
+            /* ─── ComboBoxes (true SVG chevron arrow) ─── */
             QComboBox {
                 background-color: %6;
                 border: 1px solid %5;
                 border-radius: 6px;
-                padding: 6px 12px;
+                padding: 5px 26px 5px 10px;
                 color: %2;
             }
             QComboBox:hover {
                 border: 1px solid %3;
             }
-            QComboBox::drop-down { border: none; }
+            QComboBox::drop-down {
+                subcontrol-origin: padding;
+                subcontrol-position: top right;
+                width: 22px;
+                border: none;
+            }
             QComboBox::down-arrow {
-                image: none;
-                border-left: 5px solid transparent;
-                border-right: 5px solid transparent;
-                border-top: 5px solid %4;
-                margin-right: 8px;
+                image: url(%13);
+                width: 12px;
+                height: 12px;
             }
             QComboBox:on {
                 border-bottom-left-radius: 0;
@@ -360,7 +400,7 @@ public:
                 selection-color: %2;
             }
             QComboBox QAbstractItemView::item {
-                padding: 6px 12px;
+                padding: 6px 10px;
                 border-radius: 4px;
                 margin: 1px 0;
             }
@@ -385,16 +425,37 @@ public:
             }
             QToolButton:pressed, QPushButton:pressed {
                 background-color: %3;
-                color: %1;
+                color: %14;
+            }
+            QToolButton:checked {
+                background-color: %8;
+                border: 1px solid %3;
             }
 
             QPushButton#primaryBtn {
                 background-color: %3;
-                color: %1;
+                color: %14;
                 border: none;
+                font-weight: 600;
             }
             QPushButton#primaryBtn:hover {
                 background-color: %3;
+                opacity: 0.92;
+            }
+
+            /* ─── GroupBox ─── */
+            QGroupBox {
+                border: 1px solid %5;
+                border-radius: 8px;
+                margin-top: 12px;
+                padding-top: 10px;
+                font-weight: 600;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 10px;
+                padding: 0 6px;
+                color: %4;
             }
 
             /* ─── Progress Bar ─── */
@@ -408,13 +469,26 @@ public:
                 border-radius: 2px;
             }
 
+            /* ─── Splitters ─── */
+            QSplitter::handle {
+                background: transparent;
+            }
+            QSplitter::handle:horizontal {
+                width: 4px;
+            }
+            QSplitter::handle:vertical {
+                height: 6px;
+            }
+            QSplitter::handle:hover {
+                background: %8;
+            }
+
             /* ─── Status Bar ─── */
             QStatusBar {
                 background: %11;
                 color: %4;
                 border-top: 1px solid %5;
             }
-
         )")
         .arg(t.bgWindow)          // %1
         .arg(t.textPrimary)       // %2
@@ -426,6 +500,9 @@ public:
         .arg(t.accentSelectedBg)  // %8
         .arg(t.scrollBg)          // %9
         .arg(t.scrollHover)       // %10
-        .arg(t.statusBarBg);      // %11
+        .arg(t.statusBarBg)       // %11
+        .arg(t.sliderGroove)      // %12
+        .arg(chevron)             // %13
+        .arg(t.textOnAccent);     // %14
     }
 };

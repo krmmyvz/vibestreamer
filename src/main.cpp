@@ -3,6 +3,7 @@
 
 #include <QApplication>
 #include <QIcon>
+#include <QSurfaceFormat>
 #include <clocale>
 
 int main(int argc, char *argv[])
@@ -10,6 +11,16 @@ int main(int argc, char *argv[])
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     QApplication::setHighDpiScaleFactorRoundingPolicy(
         Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
+#endif
+
+#if defined(Q_OS_MACOS)
+    // macOS defaults to OpenGL 2.1 Compatibility Profile unless explicitly configured.
+    // libmpv's OpenGL render API requires a 3.2+ Core Profile context on macOS.
+    QSurfaceFormat fmt;
+    fmt.setRenderableType(QSurfaceFormat::OpenGL);
+    fmt.setVersion(4, 1);
+    fmt.setProfile(QSurfaceFormat::CoreProfile);
+    QSurfaceFormat::setDefaultFormat(fmt);
 #endif
 
     QApplication app(argc, argv);
