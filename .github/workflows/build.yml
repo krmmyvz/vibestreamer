@@ -149,6 +149,7 @@ jobs:
         run: |
           cmake -B build \
             -DCMAKE_BUILD_TYPE=Release \
+            -DMPV_DIR="$(brew --prefix mpv)" \
             -GNinja
 
       - name: Build

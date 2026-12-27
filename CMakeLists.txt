@@ -34,12 +34,13 @@ else()
         pkg_check_modules(MPV QUIET mpv)
     endif()
 
-    if(NOT MPV_FOUND)
-        # pkg-config failed or not available — try finding headers + lib directly
+    if(NOT MPV_FOUND OR NOT MPV_INCLUDE_DIRS OR NOT MPV_LIBRARIES)
+        # pkg-config failed or returned empty flags (e.g. keg-only Requires.private
+        # like libarchive on macOS Homebrew) — find headers + library directly
         find_path(MPV_INCLUDE_DIR mpv/client.h
-            PATHS /usr/include /usr/local/include /opt/homebrew/include)
+            PATHS /usr/include /usr/local/include /opt/homebrew/include /opt/homebrew/opt/mpv/include)
         find_library(MPV_LIB mpv
-            PATHS /usr/lib /usr/local/lib /opt/homebrew/lib
+            PATHS /usr/lib /usr/local/lib /opt/homebrew/lib /opt/homebrew/opt/mpv/lib
                   /usr/lib/x86_64-linux-gnu /usr/lib64)
         if(MPV_INCLUDE_DIR AND MPV_LIB)
             set(MPV_FOUND TRUE)
