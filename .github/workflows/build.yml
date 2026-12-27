@@ -3,6 +3,7 @@ name: Build Vibestreamer
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -24,7 +25,7 @@ jobs:
             libgl-dev libglu1-mesa-dev \
             libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
             libxcb-shape0 libxcb-xinerama0 fuse \
-            wget libzstd-dev imagemagick
+            wget libzstd-dev zlib1g-dev imagemagick
 
       - name: Configure
         run: |
@@ -34,6 +35,11 @@ jobs:
 
       - name: Build
         run: cmake --build build --parallel
+
+      - name: Run unit tests
+        run: ctest --test-dir build --output-on-failure
+        env:
+          QT_QPA_PLATFORM: offscreen
 
       - name: Create AppDir
         run: |
@@ -101,9 +107,14 @@ jobs:
           tar -czf Vibestreamer-linux-x86_64.tar.gz -C release .
 
           # Additionally publish the AppImage when linuxdeploy produced one.
-          if [ -f Vibestreamer*.AppImage ]; then
-            mv Vibestreamer*.AppImage Vibestreamer-linux-x86_64.AppImage
+          shopt -s nullglob
+          appimages=(Vibestreamer*.AppImage)
+          if [ ${#appimages[@]} -gt 0 ]; then
+            mv "${appimages[0]}" Vibestreamer-linux-x86_64.AppImage
           fi
+
+          ls -lh Vibestreamer-linux-x86_64.tar.gz Vibestreamer-linux-x86_64.AppImage 2>/dev/null || true
+          test -s Vibestreamer-linux-x86_64.tar.gz
 
       - name: Upload Linux artifact
         uses: actions/upload-artifact@v4
@@ -112,7 +123,7 @@ jobs:
           path: |
             Vibestreamer-linux-x86_64.AppImage
             Vibestreamer-linux-x86_64.tar.gz
-          if-no-files-found: warn
+          if-no-files-found: error
 
   # ─── macOS Build ────────────────────────────────────────────────────────────
   build-macos:
@@ -132,7 +143,7 @@ jobs:
           version: "6.7.0"
           host: mac
           target: desktop
-          modules: "qtmultimedia qtimageformats"
+          modules: "qtimageformats"
 
       - name: Configure
         run: |
@@ -143,6 +154,11 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
 
+      - name: Run unit tests
+        run: ctest --test-dir build --output-on-failure
+        env:
+          QT_QPA_PLATFORM: offscreen
+
       - name: Bundle app with macdeployqt
         run: |
           # Create proper .app structure
@@ -151,7 +167,10 @@ jobs:
           mkdir -p "$APP_DIR/Contents/Resources"
           cp build/Vibestreamer "$APP_DIR/Contents/MacOS/"
 
-          cat > "$APP_DIR/Contents/Info.plist" << 'EOF'
+          VERSION=$(grep -m1 'project(Vibestreamer VERSION' CMakeLists.txt | awk '{print $3}')
+          VERSION=${VERSION:-1.3.5}
+
+          cat > "$APP_DIR/Contents/Info.plist" << EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
@@ -159,30 +178,35 @@ jobs:
             <key>CFBundleExecutable</key><string>Vibestreamer</string>
             <key>CFBundleIdentifier</key><string>com.krmmyvz.vibestreamer</string>
             <key>CFBundleName</key><string>Vibestreamer</string>
-            <key>CFBundleVersion</key><string>2.0</string>
-            <key>CFBundleShortVersionString</key><string>2.0</string>
+            <key>CFBundleVersion</key><string>${VERSION}</string>
+            <key>CFBundleShortVersionString</key><string>${VERSION}</string>
             <key>NSHighResolutionCapable</key><true/>
             <key>CFBundlePackageType</key><string>APPL</string>
           </dict>
           </plist>
           EOF
 
-          macdeployqt "$APP_DIR" -dmg 2>&1 || true
+          macdeployqt "$APP_DIR" -libpath=/opt/homebrew/lib -verbose=1
 
-          if [ -f "build/Vibestreamer.dmg" ]; then
-            mv build/Vibestreamer.dmg Vibestreamer-macOS-arm64.dmg
-          else
-            cd build && zip -r ../Vibestreamer-macOS-arm64.zip Vibestreamer.app
-          fi
+          # Re-sign bundle ad-hoc after macdeployqt modifies Mach-O install names,
+          # otherwise Apple Silicon macOS kills the app with "Code Signature Invalid".
+          codesign --force --deep --sign - "$APP_DIR"
+
+          hdiutil create \
+            -volname "Vibestreamer" \
+            -srcfolder "$APP_DIR" \
+            -ov -format UDZO \
+            Vibestreamer-macOS-arm64.dmg
+
+          ls -lh Vibestreamer-macOS-arm64.dmg
+          test -s Vibestreamer-macOS-arm64.dmg
 
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v4
         with:
           name: vibestreamer-macos-arm64
-          path: |
-            Vibestreamer-macOS-arm64.dmg
-            Vibestreamer-macOS-arm64.zip
-          if-no-files-found: warn
+          path: Vibestreamer-macOS-arm64.dmg
+          if-no-files-found: error
 
   # ─── Windows Build ──────────────────────────────────────────────────────────
   build-windows:
@@ -200,7 +224,7 @@ jobs:
           host: windows
           target: desktop
           arch: win64_msvc2019_64
-          modules: "qtmultimedia qtimageformats"
+          modules: "qtimageformats"
 
       - name: Download libmpv
         shell: pwsh
@@ -252,15 +276,33 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
 
+      - name: Run unit tests
+        shell: pwsh
+        run: |
+          $extraPaths = @("$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin")
+          if ($env:QT_ROOT_DIR) { $extraPaths += "$env:QT_ROOT_DIR\bin" }
+          if ($env:Qt6_DIR) {
+            $qtBin = Join-Path (Split-Path (Split-Path (Split-Path $env:Qt6_DIR))) "bin"
+            $extraPaths += $qtBin
+          }
+          $env:PATH = ($extraPaths -join ";") + ";" + $env:PATH
+          ctest --test-dir build --output-on-failure
+        env:
+          QT_QPA_PLATFORM: offscreen
+
       - name: Package Windows release
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path dist
           Copy-Item "build\Vibestreamer.exe" dist\
 
-          # Copy mpv DLL — shinchiro builds use mpv-2.dll
-          $mpvDlls = Get-ChildItem "${{ github.workspace }}\mpv-dev" -Filter "*.dll"
+          # Copy mpv DLL — shinchiro builds use libmpv-2.dll / mpv-2.dll
+          $mpvDlls = Get-ChildItem "${{ github.workspace }}\mpv-dev" -Filter "*.dll" -Recurse
           Write-Host "mpv DLLs found: $($mpvDlls.Name)"
+          if (-not $mpvDlls) {
+            Write-Error "No mpv DLL found in mpv-dev!"
+            exit 1
+          }
           $mpvDlls | ForEach-Object { Copy-Item $_.FullName dist\ }
 
           # Locate windeployqt — try multiple strategies in order
@@ -323,12 +365,14 @@ jobs:
           }
 
           Compress-Archive -Path dist\* -DestinationPath Vibestreamer-Windows-x64.zip
+          Get-Item Vibestreamer-Windows-x64.zip
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
           name: vibestreamer-windows-x64
           path: Vibestreamer-Windows-x64.zip
+          if-no-files-found: error
 
   # ─── Release (on tag push) ──────────────────────────────────────────────────
   release:
